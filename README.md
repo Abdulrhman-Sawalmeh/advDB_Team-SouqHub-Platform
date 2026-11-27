@@ -37,3 +37,45 @@ Each cart and order is limited to one store. The initial release supports cash o
 ## Project Status
 
 The project is in the initial setup phase. Local setup instructions will be added once the application structure and development environment are ready.
+
+
+
+
+## Local Development (Windows PowerShell)
+
+1. Start MySQL 8.4 and Redis. If you use Ubuntu on WSL, run `sudo service mysql start` and `sudo service redis-server start` in Ubuntu.
+2. Load the course schema into your local `shopdb` database. On a fresh copy, apply these SQL files from `backend/sql/migrations/` in order. If you already applied one, continue with the next file.
+
+   - `add_store_description_and_status.sql`
+   - `create_users.sql`
+   - `create_customer_addresses.sql`
+
+3. From the repository root, install the locked dependencies and create your local configuration.
+
+   ```powershell
+   npm.cmd ci --prefix backend
+   npm.cmd ci --prefix frontend
+   Copy-Item backend/.env.example backend/.env
+   ```
+
+   If `backend/.env` already exists, open it and add the missing settings. Fill in your local MySQL credentials and set `JWT_SECRET` to the value printed by:
+
+   ```powershell
+   node -p "require('node:crypto').randomBytes(32).toString('hex')"
+   ```
+
+4. Generate Prisma Client and start the API.
+
+   ```powershell
+   Set-Location backend
+   npx.cmd prisma generate
+   npm.cmd run dev
+   ```
+
+5. In a second terminal, from the repository root, start Next.js.
+
+   ```powershell
+   npm.cmd run dev --prefix frontend
+   ```
+
+   The frontend runs at `http://localhost:3000`. The API runs at `http://127.0.0.1:4000`. Check `http://127.0.0.1:4000/health/db` to verify the database connection.

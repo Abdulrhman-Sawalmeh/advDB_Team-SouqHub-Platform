@@ -19,6 +19,14 @@ const nextConfig: NextConfig = {
         source: "/api/stores/register",
         destination: "http://localhost:4000/api/stores/register",
       },
+      {
+        source: "/api/auth/:path*",
+        destination: "http://localhost:4000/api/auth/:path*",
+      },
+      {
+        source: "/api/merchant/stores/:path*",
+        destination: "http://localhost:4000/api/merchant/stores/:path*",
+      },
     ];
   },
 };

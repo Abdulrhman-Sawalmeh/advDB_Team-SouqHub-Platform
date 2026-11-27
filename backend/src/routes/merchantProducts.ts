@@ -1,0 +1,223 @@
+import { Router, type Request, type Response } from "express";
+import { z } from "zod";
+import { getSessionUserId, sessionCookieName } from "../auth/session";
+import { prisma } from "../db/prisma";
+import { Prisma } from "../generated/prisma/client";
+
+export const merchantProductsRouter = Router();
+
+const createProductSchema = z.strictObject({
+  sku: z.string().trim().min(1).max(40),
+  title: z.string().trim().min(1).max(200),
+  category: z.string().trim().min(1).max(60),
+  price: z.string().trim().regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/),
+  stockQty: z.number().int().min(0).max(2_147_483_647),
+});
+
+const updateProductSchema = createProductSchema
+  .extend({ isActive: z.boolean() })
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one product field.",
+  });
+
+const productFields = {
+  id: true,
+  sku: true,
+  title: true,
+  category: true,
+  price: true,
+  stock_qty: true,
+  is_active: true,
+} as const;
+
+type Product = Prisma.productsGetPayload<{ select: typeof productFields }>;
+
+class ProductRequestError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+function toProductResponse(product: Product) {
+  return {
+    id: product.id.toString(),
+    sku: product.sku,
+    title: product.title,
+    category: product.category,
+    price: product.price.toFixed(2),
+    stockQty: product.stock_qty,
+    isActive: Boolean(product.is_active),
+  };
+}
+
+async function getMerchantStore(req: Request) {
+  const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
+
+  if (userId === null) {
+    throw new ProductRequestError(401, "Sign in first.");
+  }
+
+  const user = await prisma.users.findUnique({
+    where: { id: userId },
+    select: { role: true, tenant_id: true },
+  });
+
+  if (!user) {
+    throw new ProductRequestError(401, "Sign in first.");
+  }
+
+  if (user.role !== "MERCHANT" || user.tenant_id === null) {
+    throw new ProductRequestError(403, "Merchant access required.");
+  }
+
+  const rawStoreId = req.params.storeId;
+  const storeId = Number(rawStoreId);
+
+  if (
+    typeof rawStoreId !== "string" ||
+    !/^[1-9]\d{0,9}$/.test(rawStoreId) ||
+    storeId > 4_294_967_295
+  ) {
+    throw new ProductRequestError(400, "Invalid store ID.");
+  }
+
+  return { storeId, tenantId: user.tenant_id };
+}
+
+function withApprovedStore<T>(
+  storeId: number,
+  tenantId: number,
+  operation: (tx: Prisma.TransactionClient) => Promise<T>,
+) {
+  return prisma.$transaction(async (tx) => {
+    const [store] = await tx.$queryRaw<{ status: string }[]>`
+      SELECT status
+      FROM stores
+      WHERE id = ${storeId} AND tenant_id = ${tenantId}
+      FOR UPDATE
+    `;
+
+    if (!store) {
+      throw new ProductRequestError(404, "Store not found.");
+    }
+
+    if (store.status !== "APPROVED") {
+      throw new ProductRequestError(409, "Store must be approved first.");
+    }
+
+    return operation(tx);
+  });
+}
+
+function sendProductError(res: Response, error: unknown) {
+  if (error instanceof ProductRequestError) {
+    res.status(error.status).json({ message: error.message });
+    return;
+  }
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") {
+      res.status(409).json({ message: "This SKU is already used in the store." });
+      return;
+    }
+
+    if (error.code === "P2025") {
+      res.status(404).json({ message: "Product not found." });
+      return;
+    }
+  }
+
+  console.error("Merchant product write failed.");
+  res.status(500).json({ message: "Could not save the product." });
+}
+
+merchantProductsRouter.post("/:storeId/products", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+
+  try {
+    const { storeId, tenantId } = await getMerchantStore(req);
+    const input = createProductSchema.safeParse(req.body);
+
+    if (!input.success) {
+      res.status(400).json({
+        message: "Check the product fields.",
+        fields: z.flattenError(input.error).fieldErrors,
+      });
+      return;
+    }
+
+    const { sku, title, category, price, stockQty } = input.data;
+
+    const product = await withApprovedStore(storeId, tenantId, (tx) =>
+      tx.products.create({
+        data: {
+          tenant_id: tenantId,
+          store_id: storeId,
+          sku,
+          title,
+          category,
+          price,
+          stock_qty: stockQty,
+          is_active: true,
+          created_at: new Date(),
+        },
+        select: productFields,
+      }),
+    );
+
+    res.status(201).json({ product: toProductResponse(product) });
+  } catch (error) {
+    sendProductError(res, error);
+  }
+});
+
+merchantProductsRouter.patch("/:storeId/products/:productId", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+
+  try {
+    const { storeId, tenantId } = await getMerchantStore(req);
+    const rawProductId = req.params.productId;
+
+    if (!/^[1-9]\d{0,19}$/.test(rawProductId)) {
+      throw new ProductRequestError(400, "Invalid product ID.");
+    }
+
+    const productId = BigInt(rawProductId);
+
+    if (productId > BigInt("18446744073709551615")) {
+      throw new ProductRequestError(400, "Invalid product ID.");
+    }
+
+    const input = updateProductSchema.safeParse(req.body);
+
+    if (!input.success) {
+      res.status(400).json({
+        message: "Check the product fields.",
+        errors: z.flattenError(input.error),
+      });
+      return;
+    }
+
+    const { sku, title, category, price, stockQty, isActive } = input.data;
+
+    const product = await withApprovedStore(storeId, tenantId, (tx) =>
+      tx.products.update({
+        where: { id: productId, store_id: storeId, tenant_id: tenantId },
+        data: {
+          ...(sku !== undefined ? { sku } : {}),
+          ...(title !== undefined ? { title } : {}),
+          ...(category !== undefined ? { category } : {}),
+          ...(price !== undefined ? { price } : {}),
+          ...(stockQty !== undefined ? { stock_qty: stockQty } : {}),
+          ...(isActive !== undefined ? { is_active: isActive } : {}),
+        },
+        select: productFields,
+      }),
+    );
+
+    res.json({ product: toProductResponse(product) });
+  } catch (error) {
+    sendProductError(res, error);
+  }
+});
