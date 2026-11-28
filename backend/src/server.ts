@@ -8,6 +8,7 @@ import { customerAddressesRouter } from "./routes/customerAddresses";
 import { customerProfileRouter } from "./routes/customerProfile";
 import { merchantProductsRouter } from "./routes/merchantProducts";
 import { merchantStoresRouter } from "./routes/merchantStores";
+import { publicCatalogRouter } from "./routes/publicCatalog";
 import { storeRegistrationRouter } from "./routes/storeRegistration";
 
 const app = express();
@@ -29,6 +30,7 @@ app.get("/health/db", async (_req, res) => {
   }
 });
 
+app.use("/api/catalog", publicCatalogRouter);
 app.use("/api/auth/addresses", customerAddressesRouter);
 app.use("/api/auth/profile", customerProfileRouter);
 app.use("/api/auth", authRouter);
