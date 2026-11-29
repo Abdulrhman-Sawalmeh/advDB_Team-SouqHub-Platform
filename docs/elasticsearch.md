@@ -20,7 +20,7 @@ From backend, with the existing local .env and MySQL running:
 node --env-file-if-exists=.env --import tsx src/search/reindex.ts
 ```
 
-For this initial stage pause catalogue writes while rebuilding. The command scans only public products by keyset in batches of 500, creates a new generation with explicit mapping, checks bulk failures and document count, then atomically switches the souqhub-products alias. Previous generations are retained; inspect them before any manual cleanup. Run one rebuild at a time. This phase does not yet include automatic synchronization.
+Apply the sync migration below before accepting catalogue writes; pausing writes during a manual rebuild is recommended for predictable results. The command scans only public products by keyset in batches of 500, creates a new generation with explicit mapping, checks bulk failures and document count, then atomically switches the souqhub-products alias. Previous generations are retained; inspect them before any manual cleanup. Run one rebuild at a time. The rebuild and automatic sync worker share a MySQL advisory lock; committed updates during rebuilding remain queued for replay.
 
 ```powershell
 curl.exe "http://127.0.0.1:9200/souqhub-products/_count"
@@ -29,7 +29,7 @@ curl.exe "http://localhost:4000/api/catalog/search?q=Charger"
 curl.exe "http://localhost:4000/api/catalog/search?category=Electronics&minPrice=20&maxPrice=900&currency=USD&sort=price_asc"
 ```
 
-The search route accepts q, category, storeId, currency, minPrice, maxPrice, sort (relevance, price_asc, price_desc, title_asc), page, pageSize. It uses Elasticsearch full-text matching with fuzziness, exact filters, and deterministic sorting. Prices are integer cents in the index and strings in public responses; currency filters avoid comparing unlike currencies (otherwise numeric sorting is nominal, not FX-adjusted). The result window is bounded to 10,000 documents including one lookahead. Search hit IDs are rehydrated from MySQL to prevent stale hidden products or suspended stores from being returned. Before automatic sync is added, outdated text matches, missing new products, sparse pages or stale sort order may occur; rebuild after changes. Search returns 503 when unavailable; ordinary catalogue routes continue working.
+The search route accepts q, category, storeId, currency, minPrice, maxPrice, sort (relevance, price_asc, price_desc, title_asc), page, pageSize. It uses Elasticsearch full-text matching with fuzziness, exact filters, and deterministic sorting. Prices are integer cents in the index and strings in public responses; currency filters avoid comparing unlike currencies (otherwise numeric sorting is nominal, not FX-adjusted). The result window is bounded to 10,000 documents including one lookahead. Search hit IDs are rehydrated from MySQL to prevent stale hidden products or suspended stores from being returned. During synchronization delay or outage, outdated text matches, missing new products, sparse pages or stale sort order may occur; the worker retries queued changes. Search returns 503 when unavailable; ordinary catalogue routes continue working.
 
 ## Tests
 
@@ -39,6 +39,27 @@ From backend:
 node --import tsx --test test/publicCatalog.test.ts test/search.test.ts
 ```
 
-Unit tests do not require Elasticsearch; actual startup, indexing and search must be tested locally. Next steps: synchronize product/store changes and integrate search controls into the storefront.
+Unit tests do not require Elasticsearch; actual startup, indexing and search must be tested locally. Next step: integrate search controls into the storefront.
 
 References: https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-elasticsearch-with-docker and https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk
+
+## Automatic synchronization (required migration)
+
+Apply backend/sql/migrations/create_search_sync_queue.sql once, after the Stage 1 migrations and before accepting writes. The script creates one InnoDB queue table and four triggers; no existing rows are changed. Apply as an administrator with TRIGGER privilege; the backend account needs SELECT/DELETE on the queue (existing shopdb-wide DML grants suffice). With binlogging enabled, trigger creation may also require the appropriate server administrator privilege. Do not rerun blindly if a statement fails; inspect SHOW TRIGGERS and the table first.
+
+Local Docker commands, from the repository root (stop the backend before applying the migration):
+
+```powershell
+docker cp ./backend/sql/migrations/create_search_sync_queue.sql souqhub-mysql:/tmp/search-sync.sql
+docker exec -it souqhub-mysql mysql -u root -p shopdb -e "source /tmp/search-sync.sql"
+docker exec -it souqhub-mysql mysql -u root -p -e "SHOW TRIGGERS FROM shopdb;"
+```
+
+Rebuild once after applying this migration, then start the backend. The worker polls committed changes and updates/deletes documents through the existing alias. Each marker is coalesced by kind and ID, and acknowledgement checks the observed revision so concurrent changes are retained. Elasticsearch failures keep the queue intact and retry with backoff up to 30 seconds. A single worker/rebuild lock serializes index writes across backend processes. The worker reads the latest MySQL state and refreshes Elasticsearch before acknowledging. No cache is used. Checkout and cancellation stock changes from Stage 3 are captured by product UPDATE triggers without additional application hooks. Direct SQL changes are captured too (ordinary INSERT/UPDATE/DELETE; not TRUNCATE or DDL). This is eventual consistency, not a distributed transaction. The public API still rechecks MySQL visibility.
+
+Verification: change a product price/title/stock, create a product, hide and show it, and suspend/approve a test store. After the worker drains, verify search results and raw index documents. Stop Elasticsearch, edit a test product, inspect the queued marker, start Elasticsearch, and verify the change is replayed. Test a rollback leaves no new marker. Query queue count via MySQL: SELECT COUNT(*) FROM search_sync_queue; it should return zero after successful processing. Run one rebuild at a time and retain prior index generations until reviewed.
+
+Run unit tests from backend:
+```powershell
+node --import tsx --test test/publicCatalog.test.ts test/search.test.ts test/searchSync.test.ts
+```

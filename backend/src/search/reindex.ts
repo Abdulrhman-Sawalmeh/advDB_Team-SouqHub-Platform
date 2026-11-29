@@ -3,6 +3,7 @@ import { db } from "../db/pool";
 import { scanPublicProducts } from "../catalog/repository";
 import { elastic, ElasticError, productAlias } from "./client";
 import { indexDocument, productMapping } from "./model";
+import { withSearchLock } from "./lock";
 
 async function main() {
   // Build a new generation; never destroy the live index before a successful build.
@@ -44,7 +45,9 @@ async function main() {
   }
 }
 
-main().catch(error => {
+withSearchLock(main).then(result => {
+  if (!result.acquired) throw new Error("Search synchronization is busy; retry the rebuild.");
+}).catch(error => {
   console.error(error instanceof Error ? error.message : "Indexing failed.");
   process.exitCode = 1;
 }).finally(() => db.end());

@@ -3,6 +3,7 @@ import express from "express";
 import { redis } from "./auth/session";
 import { db } from "./db/pool";
 import { elasticHealth } from "./search/client";
+import { startSearchSync } from "./search/syncWorker";
 import { publicSearchRouter } from "./routes/publicSearch";
 import { adminStoresRouter } from "./routes/adminStores";
 import { authRouter } from "./routes/auth";
@@ -49,6 +50,7 @@ app.use("/api/merchant/stores", merchantStoresRouter);
 
 async function start() {
   await redis.connect();
+  startSearchSync();
 
   app.listen(port, () => {
     console.log(`SouqHub API running at http://localhost:${port}`);
