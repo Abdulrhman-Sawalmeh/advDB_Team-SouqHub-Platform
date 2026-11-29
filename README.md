@@ -79,3 +79,7 @@ The project is in the initial setup phase. Local setup instructions will be adde
    ```
 
    The frontend runs at `http://localhost:3000`. The API runs at `http://127.0.0.1:4000`. Check `http://127.0.0.1:4000/health/db` to verify the database connection.
+
+## Product search (Stage 2)
+
+See [Elasticsearch local setup, indexing and search](docs/elasticsearch.md).

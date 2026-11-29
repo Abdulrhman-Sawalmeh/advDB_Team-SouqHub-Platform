@@ -2,6 +2,8 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { redis } from "./auth/session";
 import { db } from "./db/pool";
+import { elasticHealth } from "./search/client";
+import { publicSearchRouter } from "./routes/publicSearch";
 import { adminStoresRouter } from "./routes/adminStores";
 import { authRouter } from "./routes/auth";
 import { customerAddressesRouter } from "./routes/customerAddresses";
@@ -30,6 +32,12 @@ app.get("/health/db", async (_req, res) => {
   }
 });
 
+app.get("/health/search", async (_req, res) => {
+  try { res.json(await elasticHealth()); }
+  catch { res.status(503).json({ status: "unavailable" }); }
+});
+
+app.use("/api/catalog/search", publicSearchRouter);
 app.use("/api/catalog", publicCatalogRouter);
 app.use("/api/auth/addresses", customerAddressesRouter);
 app.use("/api/auth/profile", customerProfileRouter);

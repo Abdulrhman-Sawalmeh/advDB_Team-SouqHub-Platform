@@ -66,6 +66,28 @@ function toProduct(row: ProductRow) {
   };
 }
 
+export type PublicProduct = ReturnType<typeof toProduct>;
+
+// Keyset batches avoid OFFSET scans and preserve unsigned BIGINT identifiers.
+export async function scanPublicProducts(after: string, limit: number): Promise<PublicProduct[]> {
+  const [rows] = await db.execute<ProductRow[]>(
+    `SELECT ${productColumns} ${publicProducts}
+     AND p.id > CAST(? AS UNSIGNED) ORDER BY p.id ASC LIMIT ?`,
+    [after, limit],
+  );
+  return rows.map(toProduct);
+}
+
+export async function getPublicProductsByIds(ids: string[]): Promise<PublicProduct[]> {
+  if (ids.length === 0) return [];
+  const placeholders = ids.map(() => "CAST(? AS UNSIGNED)").join(", ");
+  const [rows] = await db.execute<ProductRow[]>(
+    `SELECT ${productColumns} ${publicProducts} AND p.id IN (${placeholders})`,
+    ids,
+  );
+  return rows.map(toProduct);
+}
+
 export const catalogRepository = {
   async listStores(page: Page) {
     const [rows] = await db.execute<StoreRow[]>(
