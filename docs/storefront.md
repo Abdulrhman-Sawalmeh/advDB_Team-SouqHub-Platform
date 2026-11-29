@@ -1,15 +1,15 @@
 # Stage 2: storefront
 
-The public Next.js pages consume the existing MySQL catalogue API through same-origin rewrites. No new dependencies, schema migrations or fake product images are added.
+The public Next.js pages consume the MySQL catalogue and Elasticsearch-backed search API through same-origin rewrites. No new frontend dependencies or fake product images are added. The backend requires the search synchronization migration.
 
 - / : storefront home with category, product and store previews
-- /products : all products, with optional category, storeId and page query parameters
+- /products : all products, with optional category, storeId and page query parameters; search form supports q, category, storeId, currency, minPrice, maxPrice, sort and page
 - /stores : approved store list
 - /categories : public product categories
 - /stores/detail?id=201 : approved store details and paginated products
 - /products/detail?id=12019 : product details, current price, stock and store link
 
-Product IDs remain strings, including in links. The store currency is displayed alongside the original decimal price string. Requests are read-only and no-store. Loading, empty, unavailable and retry states are explicit. Product descriptions/images are not in the shared schema. Checkout and cart actions are intentionally deferred until Stage 3; full-text Elasticsearch search and its price filters/sorting are next Stage 2 work.
+Product IDs remain strings, including in links. The store currency is displayed alongside the original decimal price string. Requests are read-only and no-store. Loading, empty, unavailable and retry states are explicit. Product descriptions/images are not in the shared schema. Checkout and cart actions are intentionally deferred until Stage 3; full-text Elasticsearch search, price filters and sorting are available; see [search setup](elasticsearch.md).
 
 ## Local verification
 

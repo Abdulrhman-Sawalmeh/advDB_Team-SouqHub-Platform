@@ -36,7 +36,7 @@ The search route accepts q, category, storeId, currency, minPrice, maxPrice, sor
 From backend:
 
 ```powershell
-node --import tsx --test test/publicCatalog.test.ts test/search.test.ts
+node --import tsx --test test/publicCatalog.test.ts test/search.test.ts test/searchSync.test.ts
 ```
 
 Unit tests do not require Elasticsearch; actual startup, indexing and search must be tested locally. The storefront search controls are described below.

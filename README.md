@@ -36,7 +36,7 @@ Each cart and order is limited to one store. The initial release supports cash o
 
 ## Project Status
 
-The project is in the initial setup phase. Local setup instructions will be added once the application structure and development environment are ready.
+Stage 1 provides accounts, sessions and merchant management. Stage 2 adds the public storefront, catalogue and Elasticsearch search. Cart, checkout, orders and monitoring are subsequent stages.
 
 
 
@@ -49,6 +49,7 @@ The project is in the initial setup phase. Local setup instructions will be adde
    - `add_store_description_and_status.sql`
    - `create_users.sql`
    - `create_customer_addresses.sql`
+   - `create_search_sync_queue.sql` (required for Stage 2; see search setup below)
 
 3. From the repository root, install the locked dependencies and create your local configuration.
 
@@ -82,4 +83,6 @@ The project is in the initial setup phase. Local setup instructions will be adde
 
 ## Product search (Stage 2)
 
-See [Elasticsearch local setup, indexing and search](docs/elasticsearch.md).
+Before starting the backend for Stage 2, start Elasticsearch from the repository root (`docker compose -f compose.search.yml up -d`), apply the search queue migration once and wait for Elasticsearch to be healthy. From `backend`, with the local `.env` configured, run `node --env-file-if-exists=.env --import tsx src/search/reindex.ts`. Then start the API and frontend. Ordinary catalogue browsing remains available if Elasticsearch is temporarily unavailable.
+
+See [Elasticsearch local setup, indexing and search](docs/elasticsearch.md), [public catalogue API](docs/public-catalog-api.md), [storefront](docs/storefront.md) and [Stage 2 handoff to Stage 3](docs/stage-2-handoff.md).

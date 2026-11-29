@@ -1,4 +1,4 @@
-# Stage 2: Public catalogue API (initial implementation)
+# Stage 2: Public catalogue API
 
 MySQL is authoritative. All public reads are unauthenticated, read-only and exclude non-approved stores and inactive products. Product queries also match the product tenant ID with its store tenant ID. The catalogue exposes only selected public fields; no customer, order or account data. Out-of-stock active products remain visible with stockQty = 0. Checkout will revalidate stock and price in Stage 3.
 
@@ -27,7 +27,7 @@ Example product:
 }
 ```
 
-Product IDs and prices are strings; store IDs are numbers as in the existing merchant API. Do not convert product IDs to JavaScript numbers. Currency is the store currency. No schema changes are introduced: product images and descriptions are absent from the course schema currently in the repository and are not fabricated.
+Product IDs and prices are strings; store IDs are numbers as in the existing merchant API. Do not convert product IDs to JavaScript numbers. Currency is the store currency. No changes to product columns are introduced: product images and descriptions are absent from the course schema currently in the repository and are not fabricated.
 
 ## Verification
 
@@ -46,4 +46,4 @@ The HTTP contract tests inject a fake repository. They check request validation 
 5. Suspend the approved store via the existing admin API; verify its public store and product details are 404 and the lists exclude its data.
 6. Check pagination with pageSize=1 and a second page, invalid IDs and query parameters. Use at least two approved stores to verify filters do not mix data.
 
-These integration checks require a running local MySQL/Redis instance and test accounts. Elasticsearch, frontend pages, caching, and the cart handoff are separate Stage 2 steps.
+These integration checks require a running local MySQL/Redis instance and test accounts. See [Elasticsearch search](elasticsearch.md), [storefront](storefront.md) and [cart handoff](stage-2-handoff.md). No catalogue cache is currently used.
