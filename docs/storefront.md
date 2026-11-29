@@ -18,3 +18,7 @@ With the backend and frontend dependencies installed, start MySQL and Redis, sta
 Verify the home, stores, categories, product browsing, category links, store details and product details with published test products. Try pagination and missing product/store IDs. Hide a product, refresh its public detail and confirm it is unavailable. Restore the product afterward. Check that existing merchant and customer pages still work.
 
 Stop the frontend development server before running npm.cmd run build --prefix frontend from the root. Check the build output before merging.
+
+## Interaction polish
+
+Product and store cards now open a native modal quick preview, fetching fresh detail data when opened. Full detail links remain available. Close with the close button, Escape, or backdrop click; keyboard focus returns to the trigger. Test keyboard Tab navigation, Escape, mobile layout, and reduced-motion settings. Confirm hidden products/suspended stores return an unavailable message if a stale card is opened. Page entry, card hover, category links and loading states use scoped CSS animations with reduced-motion support. No external animation packages or product images were added.
