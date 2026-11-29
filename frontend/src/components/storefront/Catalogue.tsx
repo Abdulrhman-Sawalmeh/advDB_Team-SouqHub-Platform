@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 type Store = { id: number; name: string; slug: string; description: string | null; currency: string };
 type Product = { id: string; title: string; category: string; price: string; stockQty: number; storeId: number; store: Omit<Store, "description"> };
@@ -25,7 +25,7 @@ function useCatalog<T>(path: string) {
       try {
         const response = await fetch("/api/catalog" + path, { cache: "no-store", signal: controller.signal });
         if (!response.ok) {
-          throw new Error(response.status === 404 ? "هذا العنصر غير متاح حاليًا." : response.status === 400 ? "الرابط أو خيارات التصفح غير صالحة." : "تعذّر تحميل الكتالوج. حاول مرة أخرى.");
+          throw new Error(response.status === 404 ? "هذا العنصر غير متاح حاليًا." : response.status === 400 ? "الرابط أو خيارات التصفح غير صالحة." : response.status === 503 && path.startsWith("/search?") ? "محرك البحث غير متاح مؤقتًا. يمكنك إعادة المحاولة أو تصفّح الكتالوج العادي." : "تعذّر تحميل الكتالوج. حاول مرة أخرى.");
         }
         const data: T = await response.json();
         if (!controller.signal.aborted) setResult({ key, data });
@@ -171,20 +171,96 @@ export function HomeCatalogue() {
   </Storefront>;
 }
 
+type SearchFilters = { q?: string; category?: string; storeId?: string; currency?: string; minPrice?: string; maxPrice?: string; sort?: string };
+const searchFields = ["q", "category", "storeId", "currency", "minPrice", "maxPrice", "sort"] as const;
+const searchPageSize = 24;
+const maxSearchPage = Math.floor(9999 / searchPageSize);
+const fieldClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-teal-700 focus:outline-teal-700";
+
+function SearchForm({ filters }: { filters: SearchFilters }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const categories = useCatalog<Page<string>>("/categories?page=1&pageSize=100");
+  const stores = useCatalog<Page<Store>>("/stores?page=1&pageSize=100");
+  const categoryItems = categories.result && "data" in categories.result ? categories.result.data.items : [];
+  const storeItems = stores.result && "data" in stores.result ? stores.result.data.items : [];
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const next: SearchFilters = {};
+    for (const name of searchFields) {
+      const value = String(form.get(name) ?? "").trim();
+      if (value) next[name] = name === "currency" ? value.toUpperCase() : value;
+    }
+    if (next.minPrice !== undefined && next.maxPrice !== undefined && Number(next.minPrice) > Number(next.maxPrice)) {
+      setError("الحد الأدنى للسعر يجب ألا يتجاوز الحد الأعلى.");
+      return;
+    }
+    setError("");
+    router.push(url("/products", { ...next, search: 1 }));
+  }
+  return <form onSubmit={submit} className={panel + " space-y-4"} aria-label="البحث وتصفية المنتجات">
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">البحث والفلاتر</h2><Link className={action} href="/products">مسح البحث والفلاتر</Link></div>
+    <label className="block space-y-1 text-sm font-semibold">كلمات البحث
+      <input className={fieldClass} name="q" type="search" maxLength={200} defaultValue={filters.q ?? ""} placeholder="اسم المنتج أو التصنيف أو المتجر" dir="auto"/>
+    </label>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <label className="space-y-1 text-sm font-semibold">التصنيف
+        <input className={fieldClass} name="category" list="sh-search-categories" maxLength={60} defaultValue={filters.category ?? ""} placeholder="كل التصنيفات" dir="auto"/>
+        <datalist id="sh-search-categories">{categoryItems.map(category => <option key={category} value={category}/>)}</datalist>
+      </label>
+      <label className="space-y-1 text-sm font-semibold">المتجر (رقم أو اختيار من المقترحات)
+        <input className={fieldClass} name="storeId" list="sh-search-stores" inputMode="numeric" pattern="[1-9][0-9]{0,9}" defaultValue={filters.storeId ?? ""} placeholder="كل المتاجر" dir="ltr"/>
+        <datalist id="sh-search-stores">{storeItems.map(store => <option key={store.id} value={String(store.id)} label={store.name}/>)}</datalist>
+      </label>
+      <label className="space-y-1 text-sm font-semibold">العملة
+        <input className={fieldClass + " uppercase"} name="currency" pattern="[A-Za-z]{3}" maxLength={3} defaultValue={filters.currency ?? ""} placeholder="USD / ILS / JOD" dir="ltr"/>
+      </label>
+      <label className="space-y-1 text-sm font-semibold">السعر من
+        <input className={fieldClass} name="minPrice" inputMode="decimal" pattern="(?:0|[1-9][0-9]{0,7})(?:[.][0-9]{1,2})?" defaultValue={filters.minPrice ?? ""} placeholder="0.00" dir="ltr"/>
+      </label>
+      <label className="space-y-1 text-sm font-semibold">السعر إلى
+        <input className={fieldClass} name="maxPrice" inputMode="decimal" pattern="(?:0|[1-9][0-9]{0,7})(?:[.][0-9]{1,2})?" defaultValue={filters.maxPrice ?? ""} placeholder="100.00" dir="ltr"/>
+      </label>
+      <label className="space-y-1 text-sm font-semibold">الترتيب
+        <select className={fieldClass} name="sort" defaultValue={filters.sort ?? "relevance"}>
+          <option value="relevance">الأكثر صلة</option><option value="price_asc">السعر: الأقل أولًا</option><option value="price_desc">السعر: الأعلى أولًا</option><option value="title_asc">اسم المنتج</option>
+        </select>
+      </label>
+    </div>
+    <p className="text-xs text-slate-600">حدد العملة عند مقارنة الأسعار. دون تحديدها، تتم المقارنة بالأرقام دون تحويل العملات. يمكنك تصفح <Link className="underline" href="/categories">كل التصنيفات</Link> و<Link className="underline" href="/stores">كل المتاجر</Link> إذا لم يظهر المطلوب في المقترحات.</p>
+    {(categories.result && "error" in categories.result || stores.result && "error" in stores.result) && <p role="status" className="text-sm text-slate-600">تعذر تحميل بعض المقترحات؛ يمكنك إدخال الفلاتر يدويًا.</p>}
+    {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+    <button type="submit" className={primary}>بحث وتطبيق الفلاتر</button>
+  </form>;
+}
+
+function SearchResults({ filters, page }: { filters: SearchFilters; page: number }) {
+  const { result, retry } = useCatalog<Page<Product>>(url("/search", { ...filters, page, pageSize: searchPageSize }));
+  if (!result) return <Loading/>;
+  if ("error" in result) return <><ErrorState message={result.error} retry={retry}/><Link className={action} href="/products">التصفح العادي</Link></>;
+  const data = result.data;
+  return <section className="space-y-5" aria-label="نتائج البحث">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className={heading}>نتائج البحث</h2><p role="status" className="text-sm text-slate-600">{data.items.length} منتج في هذه الصفحة</p></div>
+    {data.items.length ? <div className="sh-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{data.items.map(product => <ProductCard key={product.id} product={product}/>)}</div> : <Empty>لا توجد نتائج متاحة في هذه الصفحة. جرّب تغيير البحث أو الفلاتر.</Empty>}
+    <Pager page={page} hasMore={data.hasMore && page < maxSearchPage} href={next => url("/products", { ...filters, search: 1, page: next })}/>
+    {page === maxSearchPage && data.hasMore && <p className="text-sm text-slate-600">تم بلوغ حد نتائج البحث. ضيّق الفلاتر لرؤية نتائج أدق.</p>}
+  </section>;
+}
+
 export function ProductsCatalogue() {
   const params = useSearchParams();
   const page = parsePage(params.get("page"));
-  const category = params.get("category") || undefined;
-  const storeId = params.get("storeId") || undefined;
+  const filters: SearchFilters = {};
+  for (const name of searchFields) {
+    const value = params.get(name);
+    if (value) filters[name] = value;
+  }
+  const searching = params.get("search") === "1" || Boolean(filters.q || filters.currency || filters.minPrice || filters.maxPrice || filters.sort);
   return <Storefront>
     <h1 className={heading}>المنتجات</h1>
-    <div className={panel + " flex flex-wrap items-center gap-3"}>
-      <span className="font-semibold">التصفح حسب:</span><Link className={action} href="/categories">التصنيف</Link><Link className={action} href="/stores">المتجر</Link>
-      {category && <span className="rounded-lg bg-teal-50 p-2 text-sm" dir="auto">{category}</span>}
-      {storeId && <span className="rounded-lg bg-teal-50 p-2 text-sm">المتجر رقم {storeId}</span>}
-      {(category || storeId) && <Link className={action} href="/products">إزالة الفلاتر</Link>}
-    </div>
-    <ProductList storeId={storeId} category={category} page={page} />
+    <SearchForm key={url("", filters)} filters={filters}/>
+    {searching ? <SearchResults filters={filters} page={page}/> : <ProductList storeId={filters.storeId} category={filters.category} page={page}/>}
   </Storefront>;
 }
 

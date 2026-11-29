@@ -39,7 +39,7 @@ From backend:
 node --import tsx --test test/publicCatalog.test.ts test/search.test.ts
 ```
 
-Unit tests do not require Elasticsearch; actual startup, indexing and search must be tested locally. Next step: integrate search controls into the storefront.
+Unit tests do not require Elasticsearch; actual startup, indexing and search must be tested locally. The storefront search controls are described below.
 
 References: https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-elasticsearch-with-docker and https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk
 
@@ -63,3 +63,9 @@ Run unit tests from backend:
 ```powershell
 node --import tsx --test test/publicCatalog.test.ts test/search.test.ts test/searchSync.test.ts
 ```
+
+## Storefront search
+
+Open http://localhost:3000/products. Ordinary browsing (including category/store links) uses MySQL. Submitting the search form uses /api/catalog/search through the existing Next.js rewrite. Search parameters are stored in the page URL, survive refresh/back navigation, and are preserved by pagination; submitting new filters starts at page 1. Search failures show retry and a link to ordinary browsing. Category and store suggestions show the first 100 entries; full category/store listing remains available, and exact values can be typed manually. Currency is optional; choose one for meaningful price comparisons. No additional frontend dependencies or environment variables are required.
+
+Local acceptance checks: search Charger and Chager; filter Electronics and USD with price 20–100; sort price ascending/descending and title; select a store; open product details; clear filters; refresh a filtered URL and test Back; check empty results and an invalid price range. Stop Elasticsearch and verify search shows retry while ordinary browsing still works, then start it again. Verify frontend lint and production build before merging.
