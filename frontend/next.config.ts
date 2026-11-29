@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/api/catalog/:path*",
+        destination: "http://localhost:4000/api/catalog/:path*",
+      },
+      {
         source: "/api/stores/register",
         destination: "http://localhost:4000/api/stores/register",
       },

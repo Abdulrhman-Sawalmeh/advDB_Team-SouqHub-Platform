@@ -2,12 +2,16 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { redis } from "./auth/session";
 import { db } from "./db/pool";
+import { elasticHealth } from "./search/client";
+import { startSearchSync } from "./search/syncWorker";
+import { publicSearchRouter } from "./routes/publicSearch";
 import { adminStoresRouter } from "./routes/adminStores";
 import { authRouter } from "./routes/auth";
 import { customerAddressesRouter } from "./routes/customerAddresses";
 import { customerProfileRouter } from "./routes/customerProfile";
 import { merchantProductsRouter } from "./routes/merchantProducts";
 import { merchantStoresRouter } from "./routes/merchantStores";
+import { publicCatalogRouter } from "./routes/publicCatalog";
 import { storeRegistrationRouter } from "./routes/storeRegistration";
 
 const app = express();
@@ -29,6 +33,13 @@ app.get("/health/db", async (_req, res) => {
   }
 });
 
+app.get("/health/search", async (_req, res) => {
+  try { res.json(await elasticHealth()); }
+  catch { res.status(503).json({ status: "unavailable" }); }
+});
+
+app.use("/api/catalog/search", publicSearchRouter);
+app.use("/api/catalog", publicCatalogRouter);
 app.use("/api/auth/addresses", customerAddressesRouter);
 app.use("/api/auth/profile", customerProfileRouter);
 app.use("/api/auth", authRouter);
@@ -39,6 +50,7 @@ app.use("/api/merchant/stores", merchantStoresRouter);
 
 async function start() {
   await redis.connect();
+  startSearchSync();
 
   app.listen(port, () => {
     console.log(`SouqHub API running at http://localhost:${port}`);
