@@ -9,9 +9,9 @@ type Product = { id: string; title: string; category: string; price: string; sto
 type Page<T> = { items: T[]; page: number; pageSize: number; hasMore: boolean };
 type Result<T> = { key: string; data: T } | { key: string; error: string };
 
-const panel = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
+const panel = "sh-panel rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const action = "inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:border-teal-600 hover:text-teal-800";
-const primary = "inline-flex items-center justify-center rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800";
+const primary = "sh-primary inline-flex items-center justify-center rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800";
 const heading = "text-2xl font-bold tracking-tight text-slate-900";
 
 function useCatalog<T>(path: string) {
@@ -59,7 +59,7 @@ export function Storefront({ children }: { children: ReactNode }) {
     <div dir="rtl" lang="ar" className={"sh-shell" + " min-h-screen bg-slate-50 text-slate-900"}>
       <header className={"sh-header" + " sticky top-0 z-20 border-b border-slate-200 bg-white"}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
-          <Link href="/" className="text-2xl font-extrabold text-teal-800" dir="ltr">SouqHub</Link>
+          <Link href="/" className="sh-brand text-2xl font-extrabold text-teal-800" dir="ltr"><span className="sh-brandMark" aria-hidden="true"><BagIcon/></span>SouqHub<span className="sh-brandDot">.</span></Link>
           <nav aria-label="التنقل الرئيسي" className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold">
             {navigation.map(({ href, label }) => { const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"); return <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "location") : undefined} className={"sh-navLink"}>{label}</Link>; })}
             <Link href="/merchant/login" className={action}>تسجيل الدخول</Link><Link href="/customer/register">إنشاء حساب</Link>
@@ -68,7 +68,7 @@ export function Storefront({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main key={pathname} className={"sh-enter" + " mx-auto max-w-6xl space-y-9 px-5 py-9"}>{children}</main>
-      <footer className="mx-auto mt-8 max-w-6xl border-t border-slate-200 px-5 py-7 text-sm text-slate-600">SouqHub · منصة التسوق متعددة المتاجر</footer>
+      <footer className="sh-footer mx-auto mt-8 max-w-6xl border-t border-slate-200 px-5 py-7 text-sm text-slate-600"><div><strong dir="ltr">SouqHub</strong><p>منصة التسوق متعددة المتاجر</p></div><nav aria-label="روابط التذييل">{navigation.map(item => <Link key={item.href} href={item.href}>{item.label}</Link>)}</nav></footer>
     </div>
   );
 }
@@ -103,14 +103,31 @@ function Stock({ qty }: { qty: number }) {
   return <span className={"inline-block rounded-full px-3 py-1 text-xs font-semibold " + (qty > 0 ? "bg-teal-50 text-teal-800" : "bg-slate-100 text-slate-700")}>{qty > 0 ? "متوفر · " + qty : "نفد المخزون"}</span>;
 }
 
+function BagIcon() {
+  return <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17h28l4 25H6z"/><path d="M17 20v-8a7 7 0 0 1 14 0v8"/></svg>;
+}
+
+function SearchIcon() {
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>;
+}
+
+function ProductArt({ category }: { category: string }) {
+  const name = category.toLowerCase();
+  const electronic = /electronics|إلكترون|الكترون/.test(name);
+  const accessory = /accessor|اكسسوار|إكسسوار/.test(name);
+  return <div className={"sh-productArt " + (electronic ? "sh-artTech" : accessory ? "sh-artAccessory" : "sh-artDefault")} aria-hidden="true">
+    <span className="sh-artSymbol">{electronic ? <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="8" width="32" height="24" rx="3"/><path d="M24 32v8M16 40h16"/></svg> : accessory ? <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="15" width="30" height="27" rx="5"/><path d="M17 15v-4a7 7 0 0 1 14 0v4M9 25h30"/></svg> : <BagIcon/>}</span>
+    <small>صورة غير متوفرة</small>
+  </div>;
+}
+
 function ProductCard({ product }: { product: Product }) {
   return <article className={panel + " " + "sh-card" + " flex min-w-0 flex-col gap-3"}>
-    <div aria-hidden="true" className={"sh-productArt" + " grid min-h-36 place-items-center rounded-xl bg-teal-50 text-5xl text-teal-700"}><span>◇</span></div>
-    <span className="text-xs font-semibold text-teal-700" dir="auto">{product.category}</span>
+    <ProductArt category={product.category}/>
+    <span className="sh-categoryTag" dir="auto">{product.category}</span>
     <Link href={url("/products/detail", { id: product.id })} className="break-words text-lg font-bold hover:text-teal-700" dir="auto">{product.title}</Link>
     <Link href={url("/stores/detail", { id: product.storeId })} className="break-words text-sm text-slate-600 hover:underline" dir="auto">{product.store.name}</Link>
-    <p dir="ltr" className="text-right text-xl font-bold tabular-nums">{product.price} {product.store.currency}</p>
-    <div><Stock qty={product.stockQty} /></div>
+    <div className="sh-priceRow"><p dir="ltr" className="text-right text-xl font-bold tabular-nums">{product.price} <small>{product.store.currency}</small></p><Stock qty={product.stockQty}/></div>
     <Link href={url("/products/detail", { id: product.id })} className={primary + " mt-auto w-full"}>تفاصيل المنتج <span aria-hidden="true" className="mr-2">←</span></Link>
   </article>;
 }
@@ -162,6 +179,7 @@ export function HomeCatalogue() {
       <p className="mb-3 text-sm font-semibold text-teal-200">تسوّق من متاجر متعددة في مكان واحد</p>
       <h1 className="max-w-xl text-4xl font-extrabold leading-tight sm:text-5xl">اكتشف ما تبحث عنه في SouqHub</h1>
       <p className="my-6 max-w-lg text-teal-100">تصفّح المنتجات والتصنيفات والمتاجر المعتمدة، وتعرّف على الأسعار وتوفر المخزون.</p>
+      <form action="/products" className="sh-homeSearch"><label className="sr-only" htmlFor="sh-home-query">ابحث عن منتج</label><SearchIcon/><input id="sh-home-query" name="q" type="search" maxLength={200} placeholder="ابحث عن منتج أو متجر..." dir="auto"/><button type="submit" className={primary}>بحث</button></form>
       <div className="flex flex-wrap gap-3"><Link className={primary} href="/products">تصفّح المنتجات ←</Link><Link className={action} href="/stores">استكشف المتاجر</Link></div></div>
       <div className={"sh-heroArt" + " relative grid min-h-60 place-items-center"} aria-hidden="true"><div className={"sh-orbit"}/><div className={"sh-heroTile"}><svg viewBox="0 0 100 100" width="104" height="104" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 36h60l7 48H13z"/><path d="M37 42V29a13 13 0 0 1 26 0v13"/><path d="m39 63 8 8 15-17"/></svg><span>SouqHub</span></div><span className={"sh-heroChipTop"}>متاجر معتمدة</span><span className={"sh-heroChipBottom"}>تسوّق بسهولة</span></div>
     </section>
@@ -180,10 +198,15 @@ const fieldClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2
 function SearchForm({ filters }: { filters: SearchFilters }) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [category, setCategory] = useState(filters.category ?? "");
+  const [storeId, setStoreId] = useState(filters.storeId ?? "");
+  const [advanced, setAdvanced] = useState(Boolean(filters.currency || filters.minPrice || filters.maxPrice));
   const categories = useCatalog<Page<string>>("/categories?page=1&pageSize=100");
   const stores = useCatalog<Page<Store>>("/stores?page=1&pageSize=100");
   const categoryItems = categories.result && "data" in categories.result ? categories.result.data.items : [];
   const storeItems = stores.result && "data" in stores.result ? stores.result.data.items : [];
+  const completeCategories = categories.result && "data" in categories.result && !categories.result.data.hasMore;
+  const completeStores = stores.result && "data" in stores.result && !stores.result.data.hasMore;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -193,45 +216,39 @@ function SearchForm({ filters }: { filters: SearchFilters }) {
       if (value) next[name] = name === "currency" ? value.toUpperCase() : value;
     }
     if (next.minPrice !== undefined && next.maxPrice !== undefined && Number(next.minPrice) > Number(next.maxPrice)) {
+      setAdvanced(true);
       setError("الحد الأدنى للسعر يجب ألا يتجاوز الحد الأعلى.");
       return;
     }
     setError("");
     router.push(url("/products", { ...next, search: 1 }));
   }
-  return <form onSubmit={submit} className={panel + " space-y-4"} aria-label="البحث وتصفية المنتجات">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">البحث والفلاتر</h2><Link className={action} href="/products">مسح البحث والفلاتر</Link></div>
-    <label className="block space-y-1 text-sm font-semibold">كلمات البحث
-      <input className={fieldClass} name="q" type="search" maxLength={200} defaultValue={filters.q ?? ""} placeholder="اسم المنتج أو التصنيف أو المتجر" dir="auto"/>
-    </label>
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <label className="space-y-1 text-sm font-semibold">التصنيف
-        <input className={fieldClass} name="category" list="sh-search-categories" maxLength={60} defaultValue={filters.category ?? ""} placeholder="كل التصنيفات" dir="auto"/>
-        <datalist id="sh-search-categories">{categoryItems.map(category => <option key={category} value={category}/>)}</datalist>
+  return <form onSubmit={submit} className={panel + " sh-searchPanel"} aria-label="البحث وتصفية المنتجات">
+    <div className="sh-searchTop"><label className="sh-searchInput"><span className="sr-only">كلمات البحث</span><SearchIcon/><input name="q" type="search" maxLength={200} defaultValue={filters.q ?? ""} placeholder="اسم المنتج أو التصنيف أو المتجر" dir="auto"/></label><button type="submit" className={primary}>بحث وتطبيق الفلاتر</button></div>
+    <div className="sh-filterRow">
+      <label className="sh-field">التصنيف
+        {completeCategories ? <select className={fieldClass} name="category" value={category} onChange={e=>setCategory(e.target.value)}><option value="">كل التصنيفات</option>{category && !categoryItems.includes(category) && <option value={category}>{category}</option>}{categoryItems.map(item=><option key={item} value={item}>{item}</option>)}</select> :
+          <><input className={fieldClass} name="category" list="sh-search-categories" maxLength={60} value={category} onChange={e=>setCategory(e.target.value)} placeholder="كل التصنيفات" dir="auto"/><datalist id="sh-search-categories">{categoryItems.map(item=><option key={item} value={item}/>)}</datalist></>}
       </label>
-      <label className="space-y-1 text-sm font-semibold">المتجر (رقم أو اختيار من المقترحات)
-        <input className={fieldClass} name="storeId" list="sh-search-stores" inputMode="numeric" pattern="[1-9][0-9]{0,9}" defaultValue={filters.storeId ?? ""} placeholder="كل المتاجر" dir="ltr"/>
-        <datalist id="sh-search-stores">{storeItems.map(store => <option key={store.id} value={String(store.id)} label={store.name}/>)}</datalist>
+      <label className="sh-field">المتجر
+        {completeStores ? <select className={fieldClass} name="storeId" value={storeId} onChange={e=>setStoreId(e.target.value)}><option value="">كل المتاجر</option>{storeId && !storeItems.some(item=>String(item.id)===storeId) && <option value={storeId}>المتجر رقم {storeId}</option>}{storeItems.map(item=><option key={item.id} value={String(item.id)}>{item.name}</option>)}</select> :
+          <><input className={fieldClass} name="storeId" list="sh-search-stores" inputMode="numeric" pattern="[1-9][0-9]{0,9}" value={storeId} onChange={e=>setStoreId(e.target.value)} placeholder="رقم المتجر أو المقترحات" dir="ltr"/><datalist id="sh-search-stores">{storeItems.map(item=><option key={item.id} value={String(item.id)} label={item.name}/>)}</datalist></>}
       </label>
-      <label className="space-y-1 text-sm font-semibold">العملة
-        <input className={fieldClass + " uppercase"} name="currency" pattern="[A-Za-z]{3}" maxLength={3} defaultValue={filters.currency ?? ""} placeholder="USD / ILS / JOD" dir="ltr"/>
-      </label>
-      <label className="space-y-1 text-sm font-semibold">السعر من
-        <input className={fieldClass} name="minPrice" inputMode="decimal" pattern="(?:0|[1-9][0-9]{0,7})(?:[.][0-9]{1,2})?" defaultValue={filters.minPrice ?? ""} placeholder="0.00" dir="ltr"/>
-      </label>
-      <label className="space-y-1 text-sm font-semibold">السعر إلى
-        <input className={fieldClass} name="maxPrice" inputMode="decimal" pattern="(?:0|[1-9][0-9]{0,7})(?:[.][0-9]{1,2})?" defaultValue={filters.maxPrice ?? ""} placeholder="100.00" dir="ltr"/>
-      </label>
-      <label className="space-y-1 text-sm font-semibold">الترتيب
-        <select className={fieldClass} name="sort" defaultValue={filters.sort ?? "relevance"}>
-          <option value="relevance">الأكثر صلة</option><option value="price_asc">السعر: الأقل أولًا</option><option value="price_desc">السعر: الأعلى أولًا</option><option value="title_asc">اسم المنتج</option>
-        </select>
+      <label className="sh-field">الترتيب
+        <select className={fieldClass} name="sort" defaultValue={filters.sort ?? "relevance"}><option value="relevance">الأكثر صلة</option><option value="price_asc">السعر: الأقل أولًا</option><option value="price_desc">السعر: الأعلى أولًا</option><option value="title_asc">اسم المنتج</option></select>
       </label>
     </div>
-    <p className="text-xs text-slate-600">حدد العملة عند مقارنة الأسعار. دون تحديدها، تتم المقارنة بالأرقام دون تحويل العملات. يمكنك تصفح <Link className="underline" href="/categories">كل التصنيفات</Link> و<Link className="underline" href="/stores">كل المتاجر</Link> إذا لم يظهر المطلوب في المقترحات.</p>
-    {(categories.result && "error" in categories.result || stores.result && "error" in stores.result) && <p role="status" className="text-sm text-slate-600">تعذر تحميل بعض المقترحات؛ يمكنك إدخال الفلاتر يدويًا.</p>}
+    <div className="sh-filterActions"><button type="button" className={action} aria-expanded={advanced} aria-controls="sh-advanced" onClick={()=>setAdvanced(v=>!v)}>{advanced ? "− إخفاء الفلاتر المتقدمة" : "+ السعر والعملة"}</button><Link className="sh-reset" href="/products">مسح البحث والفلاتر</Link></div>
+    <div id="sh-advanced" hidden={!advanced} className="sh-advanced" onInvalid={()=>setAdvanced(true)}>
+      <div className="sh-filterRow">
+        <label className="sh-field">العملة<input className={fieldClass + " uppercase"} name="currency" pattern="[A-Za-z]{3}" maxLength={3} defaultValue={filters.currency ?? ""} placeholder="USD / ILS / JOD" dir="ltr"/></label>
+        <label className="sh-field">السعر من<input className={fieldClass} name="minPrice" inputMode="decimal" pattern="(?:0|[1-9][0-9]{0,7})(?:[.][0-9]{1,2})?" defaultValue={filters.minPrice ?? ""} placeholder="0.00" dir="ltr"/></label>
+        <label className="sh-field">السعر إلى<input className={fieldClass} name="maxPrice" inputMode="decimal" pattern="(?:0|[1-9][0-9]{0,7})(?:[.][0-9]{1,2})?" defaultValue={filters.maxPrice ?? ""} placeholder="100.00" dir="ltr"/></label>
+      </div>
+      <p className="text-xs text-slate-600">حدد العملة لمقارنة الأسعار. دون تحديدها تتم المقارنة بالأرقام دون تحويل العملات.</p>
+    </div>
+    {(!completeCategories || !completeStores) && <p className="text-xs text-slate-600">تصفّح <Link className="underline" href="/categories">كل التصنيفات</Link> و<Link className="underline" href="/stores">كل المتاجر</Link> أو أدخل القيمة يدويًا إذا لم تظهر في المقترحات.</p>}
     {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-    <button type="submit" className={primary}>بحث وتطبيق الفلاتر</button>
   </form>;
 }
 
@@ -258,7 +275,7 @@ export function ProductsCatalogue() {
   }
   const searching = params.get("search") === "1" || Boolean(filters.q || filters.currency || filters.minPrice || filters.maxPrice || filters.sort);
   return <Storefront>
-    <h1 className={heading}>المنتجات</h1>
+    <div className="sh-pageHeading"><p>الكتالوج / المنتجات</p><h1 className={heading}>اكتشف المنتجات</h1><span>ابحث وقارن بين المنتجات من المتاجر المعتمدة.</span></div>
     <SearchForm key={url("", filters)} filters={filters}/>
     {searching ? <SearchResults filters={filters} page={page}/> : <ProductList storeId={filters.storeId} category={filters.category} page={page}/>}
   </Storefront>;
@@ -295,7 +312,7 @@ export function ProductDetail() {
   return <Storefront>
     <Link className={action} href="/products">العودة إلى المنتجات</Link>
     {!id ? <Empty>لم يتم تحديد منتج.</Empty> : !result ? <Loading /> : "error" in result ? <ErrorState message={result.error} retry={retry} /> : product && <article className={panel + " " + "sh-enter" + " " + "sh-detail" + " grid gap-8 p-6 md:grid-cols-2 md:p-10"}>
-      <div className="grid min-h-80 place-items-center rounded-2xl bg-teal-50 text-center text-teal-800"><div><div className="mb-3 text-5xl" aria-hidden="true">◇</div><p className="text-sm">لا تتوفر صورة للمنتج</p></div></div>
+      <div className="sh-detailArt"><ProductArt category={product.category}/></div>
       <div className="flex flex-col justify-center gap-6">
         <Link href={url("/products", { category: product.category })} className="text-sm font-semibold text-teal-700" dir="auto">{product.category}</Link>
         <h1 className="break-words text-3xl font-bold" dir="auto">{product.title}</h1>

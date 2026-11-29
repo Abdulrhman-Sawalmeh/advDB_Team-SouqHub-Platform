@@ -69,3 +69,51 @@ body {
 .sh-hero h1 { color: #fff; }
 .sh-shell .sh-hero a:focus-visible { outline-color: #99f6e4; }
 .sh-shell { font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+
+/* Stage 2 final storefront polish — scoped to public pages. */
+.sh-shell { background: #f4f7f8; color: #122c32; }
+.sh-panel { border-color: #e0e8e9; box-shadow: 0 3px 14px #163b3910; }
+.sh-primary { background: #08796e; border: 1px solid transparent; min-height: 44px; }
+.sh-primary:hover { background: #065e56; }
+.sh-brand { display: inline-flex; align-items: center; gap: .45rem; letter-spacing: -.045em; }
+.sh-brandMark { display: grid; place-items: center; width: 37px; height: 37px; border-radius: 11px; background: #08796e; color: white; }
+.sh-brandMark svg { width: 23px; height: 23px; }
+.sh-brandDot { color: #14b8a6; margin-inline-start: -.38rem; }
+.sh-hero { min-height: 370px; background: radial-gradient(ellipse at 20% 22%,#1c7770 0,transparent 61%),linear-gradient(135deg,#073d3c,#062c30); box-shadow: 0 18px 38px #123f4120; }
+.sh-homeSearch, .sh-searchInput { display: flex; align-items: center; gap: .65rem; border: 1px solid #d8e4e4; border-radius: 12px; background: white; color: #0e514c; padding: .35rem .65rem; }
+.sh-homeSearch { margin: 1.3rem 0; max-width: 34rem; }
+.sh-homeSearch input, .sh-searchInput input { width: 100%; min-width: 0; color: #122c32; padding: .7rem .25rem; outline: none; background: transparent; }
+.sh-homeSearch:focus-within, .sh-searchInput:focus-within { border-color: #0d9488; box-shadow: 0 0 0 3px #0d948822; }
+.sh-homeSearch svg, .sh-searchInput svg { flex-shrink: 0; }
+.sh-pageHeading { display: grid; gap: .4rem; }
+.sh-pageHeading p { color: #0f766e; font-size: .8rem; font-weight: 700; }
+.sh-pageHeading h1 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
+.sh-pageHeading span { color: #52666b; font-size: .95rem; }
+.sh-searchPanel { display: grid; gap: 1rem; }
+.sh-searchTop { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .75rem; }
+.sh-filterRow { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .85rem; }
+.sh-field { display: grid; gap: .35rem; font-size: .84rem; font-weight: 600; min-width: 0; }
+.sh-field input, .sh-field select { min-height: 42px; border-color: #d8e4e4; font-weight: 400; min-width: 0; }
+.sh-filterActions { display: flex; align-items: center; flex-wrap: wrap; gap: .9rem; }
+.sh-reset { color: #0f766e; font-size: .85rem; font-weight: 600; }
+.sh-reset:hover { text-decoration: underline; }
+.sh-advanced:not([hidden]) { display: grid; gap: .75rem; border-top: 1px solid #e0e8e9; padding-top: 1rem; animation: shEnter .25s ease both; }
+.sh-productArt { position: relative; min-height: 10.2rem; align-content: center; gap: .55rem; isolation: isolate; }
+.sh-productArt::before { content: ""; position: absolute; width: 8.8rem; height: 8.8rem; border: 1px solid currentColor; opacity: .12; border-radius: 50%; z-index: -1; }
+.sh-artSymbol { display: grid; place-items: center; width: 4.6rem; height: 4.6rem; border-radius: 1.3rem; background: #ffffffbb; box-shadow: 0 6px 20px #163b3910; }
+.sh-artSymbol svg { width: 2.7rem; height: 2.7rem; }
+.sh-productArt small { font-size: .67rem; font-weight: 500; opacity: .8; }
+.sh-artTech { background: linear-gradient(145deg,#e1f1ff,#eef9fa); color: #32617b; }
+.sh-artAccessory { background: linear-gradient(145deg,#f6e9d8,#fbf6ed); color: #8b6539; }
+.sh-artDefault { background: linear-gradient(145deg,#d9f5ee,#eff6f8); color: #0f766e; }
+.sh-categoryTag { align-self: flex-start; border-radius: 6px; background: #eaf7f4; color: #0f766e; padding: .22rem .5rem; font-size: .72rem; font-weight: 700; }
+.sh-priceRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: auto; }
+.sh-priceRow small { font-size: .72em; color: #52716e; }
+.sh-detailArt > .sh-productArt { height: 100%; min-height: 20rem; }
+.sh-detailArt .sh-artSymbol { width: 7rem; height: 7rem; }
+.sh-detailArt .sh-artSymbol svg { width: 4.5rem; height: 4.5rem; }
+.sh-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.sh-footer strong { font-size: 1.2rem; color: #0f766e; }
+.sh-footer nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+.sh-footer a:hover { color: #0f766e; }
+@media(max-width: 640px) { .sh-searchTop, .sh-filterRow { grid-template-columns: minmax(0,1fr); } .sh-hero { min-height: 0; } .sh-heroArt { min-height: 13rem; } }

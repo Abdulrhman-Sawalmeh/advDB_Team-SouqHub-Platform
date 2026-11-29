@@ -36,8 +36,10 @@ MySQL is authoritative for price, inventory, store status and product visibility
 - Frontend ESLint and production build/TypeScript passed; static generation 16/16.
 - Local Elasticsearch alias rebuilt with 3 public products. Search for Charger, typo Chager, category, price and sorting tested; user confirmed the six storefront search checks passed.
 - Direct SQL price and stock changes, hide/show and suspend/approve reflected automatically in the index. Elasticsearch outage retained a pending marker; restart replayed the price change (4500 cents) and drained the queue.
-- Merchant UI write verification remains open: an earlier attempted edit did not change MySQL. No root cause was established. Retest authenticated create/edit/hide/show before declaring merchant-to-search acceptance complete.
-- Additional review checks: two approved stores and tenant isolation, transaction rollback, and final design/navigation acceptance. No claim that these checks were run on Stage 2.
+- Authenticated merchant UI edit of Samsung Galaxy S25 synchronized price 74999 cents and stock 12; new Wireless Mouse (12022) was searchable, hide removed it from search, show restored it. The earlier failed edit did not recur; root cause was not established.
+- Two approved stores (201/tenant 181 and 202/tenant 182): search by store returned four and one products respectively, all with the correct store ID. Merchant 2 requesting store 201's management list received Store not found. This verifies the tested read path, not every authorization path.
+- Transaction rollback: updating product 12020 stock to 1 created a marker inside the transaction; ROLLBACK restored stock 40 and removed the marker.
+- The final storefront visual changes require a fresh local lint/build and navigation/filter check before merge. The cart contract still requires Zaid's confirmation.
 
 ## Handoff checklist
 
