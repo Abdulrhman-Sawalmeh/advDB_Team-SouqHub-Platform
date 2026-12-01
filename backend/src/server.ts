@@ -1,6 +1,7 @@
 import cookieParser from "cookie-parser";
 import express from "express";
 import { redis } from "./auth/session";
+import { cartRouter } from "./routes/cart";
 import { db } from "./db/pool";
 import { elasticHealth } from "./search/client";
 import { startSearchSync } from "./search/syncWorker";
@@ -38,6 +39,7 @@ app.get("/health/search", async (_req, res) => {
   catch { res.status(503).json({ status: "unavailable" }); }
 });
 
+app.use("/api/cart", cartRouter);
 app.use("/api/catalog/search", publicSearchRouter);
 app.use("/api/catalog", publicCatalogRouter);
 app.use("/api/auth/addresses", customerAddressesRouter);

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AddToCart } from "./CartControls";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
@@ -51,7 +52,7 @@ function ErrorState({ message, retry }: { message: string; retry: () => void }) 
   return <div role="alert" className={panel + " space-y-3"}><p className="text-red-800">{message}</p><button className={action} onClick={retry}>إعادة المحاولة</button></div>;
 }
 
-const navigation = [{ href: "/", label: "الرئيسية" }, { href: "/products", label: "المنتجات" }, { href: "/stores", label: "المتاجر" }, { href: "/categories", label: "التصنيفات" }];
+const navigation = [{ href: "/", label: "الرئيسية" }, { href: "/products", label: "المنتجات" }, { href: "/stores", label: "المتاجر" }, { href: "/categories", label: "التصنيفات" }, { href: "/cart", label: "السلة" }];
 
 export function Storefront({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -319,7 +320,7 @@ export function ProductDetail() {
         <p>المتجر: <Link href={url("/stores/detail", { id: product.storeId })} className="font-semibold text-teal-800 underline" dir="auto">{product.store.name}</Link></p>
         <p dir="ltr" className="text-right text-3xl font-bold tabular-nums">{product.price} {product.store.currency}</p>
         <Stock qty={product.stockQty} />
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">إضافة المنتجات إلى السلة ستتوفر عند اكتمال مرحلة السلة والشراء.</div>
+        <AddToCart key={product.id} product={product} />
         <Link className={primary} href={url("/stores/detail", { id: product.storeId })}>تصفّح منتجات المتجر ←</Link>
       </div>
     </article>}
