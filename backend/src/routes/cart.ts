@@ -4,10 +4,10 @@ import { z } from "zod";
 import { getSessionUserId, redis, sessionCookieName, sessionCookieOptions } from "../auth/session";
 import { CartError, cents, changeCart, decimal, maxQuantity, type Cart, type CartChange } from "../cart/model";
 import { catalogRepository, getPublicProductsByIds } from "../catalog/repository";
+import { mergeBrowserCart, mergeInput } from "../cart/merge";
+import { cartTtlSeconds as ttl, customerCartKey, deserializeCart, guestCartKey, guestCookie } from "../cart/store";
 import { prisma } from "../db/prisma";
 
-const guestCookie = "souqhub_guest_cart";
-const ttl = 30 * 24 * 60 * 60;
 const uuid = z.uuid();
 const productId = z.string().regex(/^[1-9]\d{0,19}$/)
   .refine((value) => value.length < 20 || value <= "18446744073709551615");
@@ -38,26 +38,22 @@ async function cartKey(req: Request, res: Response, allowCreate = false) {
     if (user?.role !== "CUSTOMER") {
       throw new CartError(403, "CUSTOMER_REQUIRED", "Sign in with a customer account to use the cart.");
     }
-    return "souqhub:cart:user:" + userId;
+    return customerCartKey(userId);
   }
 
   const guestId = uuid.safeParse(req.cookies?.[guestCookie]);
-  if (guestId.success) return "souqhub:cart:guest:" + guestId.data;
+  if (guestId.success) return guestCartKey(guestId.data);
   if (!allowCreate) return null;
 
   const newId = randomUUID();
   res.cookie(guestCookie, newId, { ...sessionCookieOptions, maxAge: ttl * 1000 });
-  return "souqhub:cart:guest:" + newId;
-}
-
-function deserialize(raw: string | null): Cart | null {
-  return raw === null ? null : JSON.parse(raw) as Cart;
+  return guestCartKey(newId);
 }
 
 async function mutate(key: string, change: CartChange) {
   for (let attempt = 0; attempt < 8; attempt++) {
     const raw = await redis.get(key);
-    const next = changeCart(deserialize(raw), change);
+    const next = changeCart(deserializeCart(raw), change);
     const applied = await redis.eval(compareAndSwap, {
       keys: [key],
       arguments: [raw ?? "", next ? JSON.stringify(next) : "", String(ttl)],
@@ -84,6 +80,7 @@ async function readCart(cart: Cart | null) {
   });
   return {
     cart: {
+      revision: cart.revision,
       storeId: cart.storeId,
       store: visible.values().next().value?.store ?? null,
       items,
@@ -100,7 +97,29 @@ cartRouter.use((_req, res, next) => {
 
 cartRouter.get("/", async (req, res) => {
   const key = await cartKey(req, res);
-  res.json(await readCart(key ? deserialize(await redis.get(key)) : null));
+  const cart = key ? deserializeCart(await redis.get(key)) : null;
+  const guestId = uuid.safeParse(req.cookies?.[guestCookie]);
+  const signedIn = key?.startsWith("souqhub:cart:user:") ?? false;
+  const guest = signedIn && guestId.success ? deserializeCart(await redis.get(guestCartKey(guestId.data))) : null;
+  res.json({
+    ...await readCart(cart),
+    signedIn,
+    guest: guest ? {
+      differentStore: Boolean(cart && cart.storeId !== guest.storeId),
+      accountRevision: cart?.revision,
+      guestRevision: guest.revision,
+    } : null,
+  });
+});
+
+cartRouter.post("/merge", async (req, res) => {
+  const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
+  if (userId === null) throw new CartError(401, "SIGN_IN_REQUIRED", "Sign in first.");
+  await cartKey(req, res);
+  const input = mergeInput.optional().safeParse(req.body);
+  if (!input.success) throw new CartError(400, "INVALID_ITEM", "Invalid cart confirmation.");
+  await mergeBrowserCart(userId, req.cookies?.[guestCookie], input.data);
+  res.status(204).end();
 });
 
 cartRouter.post("/items", async (req, res) => {

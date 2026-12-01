@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
 type SessionUser = {
@@ -120,6 +121,8 @@ export default function MerchantLoginPage() {
         <section className="grid gap-4">
           <p>أهلًا {user.name}</p>
           <p dir="ltr" className="text-right">{user.email}</p>
+          {user.role === "CUSTOMER" && <Link className="underline" href="/cart">متابعة إلى سلة التسوق</Link>}
+          {user.role === "MERCHANT" && <Link className="underline" href="/merchant/orders">الطلبات والمبيعات</Link>}
           <button
             type="button"
             onClick={handleLogout}

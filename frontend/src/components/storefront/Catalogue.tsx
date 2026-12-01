@@ -52,7 +52,7 @@ function ErrorState({ message, retry }: { message: string; retry: () => void }) 
   return <div role="alert" className={panel + " space-y-3"}><p className="text-red-800">{message}</p><button className={action} onClick={retry}>إعادة المحاولة</button></div>;
 }
 
-const navigation = [{ href: "/", label: "الرئيسية" }, { href: "/products", label: "المنتجات" }, { href: "/stores", label: "المتاجر" }, { href: "/categories", label: "التصنيفات" }, { href: "/cart", label: "السلة" }];
+const navigation = [{ href: "/", label: "الرئيسية" }, { href: "/products", label: "المنتجات" }, { href: "/stores", label: "المتاجر" }, { href: "/categories", label: "التصنيفات" }, { href: "/cart", label: "السلة" }, { href: "/customer/orders", label: "طلباتي" }];
 
 export function Storefront({ children }: { children: ReactNode }) {
   const pathname = usePathname();

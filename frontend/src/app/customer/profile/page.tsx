@@ -117,6 +117,8 @@ export default function CustomerProfilePage() {
 
       {isLoading && <p>جارٍ تحميل الحساب…</p>}
 
+      {account && <Link className="w-fit underline" href="/customer/orders">طلباتي</Link>}
+
       {account && (
         <form onSubmit={handleSave} className="grid gap-4 rounded border p-4">
           <div>

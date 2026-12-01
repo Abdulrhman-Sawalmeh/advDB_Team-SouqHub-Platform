@@ -29,14 +29,14 @@ Each cart and order is limited to one store. The initial release supports cash o
 
 | Member | Responsibility |
 | --- | --- |
-| Zaid Maraabeh | Cart, checkout, and customer orders |
-| Mohammed Al-Omari | Merchant dashboard, inventory, and sales |
-| Abdulrahman Sawalmeh | Storefront, product search, and monitoring |
-| Abdalra'oof Jarrar | Authentication, authorization, and platform administration |
+| Zaid Maraabeh | Cart, checkout, customer orders, merchant order handling, and sales reports |
+| Mohammed Al-Omari | Accounts, sessions, store registration and approval APIs, products, and inventory |
+| Abdulrahman Sawalmeh | Storefront, catalogue, and Elasticsearch product search |
+| Abdalra'oof Jarrar | Administration dashboard, monitoring, and final integration |
 
 ## Project Status
 
-Stage 1 provides accounts, sessions and merchant management. Stage 2 adds the public storefront, catalogue and Elasticsearch search. Cart, checkout, orders and monitoring are subsequent stages.
+Stage 1 provides accounts, sessions and merchant management. Stage 2 adds the public storefront, catalogue and Elasticsearch search. Stage 3 adds cart, cash-on-delivery checkout, customer and merchant orders, and store sales reports. Monitoring is a subsequent stage.
 
 
 
@@ -50,6 +50,7 @@ Stage 1 provides accounts, sessions and merchant management. Stage 2 adds the pu
    - `create_users.sql`
    - `create_customer_addresses.sql`
    - `create_search_sync_queue.sql` (required for Stage 2; see search setup below)
+   - `create_checkout_order_details.sql` (required for Stage 3)
 
 3. From the repository root, install the locked dependencies and create your local configuration.
 
@@ -86,3 +87,7 @@ Stage 1 provides accounts, sessions and merchant management. Stage 2 adds the pu
 Before starting the backend for Stage 2, start Elasticsearch from the repository root (`docker compose -f compose.search.yml up -d`), apply the search queue migration once and wait for Elasticsearch to be healthy. From `backend`, with the local `.env` configured, run `node --env-file-if-exists=.env --import tsx src/search/reindex.ts`. Then start the API and frontend. Ordinary catalogue browsing remains available if Elasticsearch is temporarily unavailable.
 
 See [Elasticsearch local setup, indexing and search](docs/elasticsearch.md), [public catalogue API](docs/public-catalog-api.md), [storefront](docs/storefront.md) and [Stage 2 handoff to Stage 3](docs/stage-2-handoff.md).
+
+## Stage 3 shopping and orders
+
+See [cart operations](docs/stage-3-cart.md) and [checkout, orders and merchant reports](docs/stage-3-orders.md) for setup and verification.

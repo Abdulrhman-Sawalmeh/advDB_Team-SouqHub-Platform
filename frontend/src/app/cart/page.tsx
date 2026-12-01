@@ -5,15 +5,21 @@ import { useEffect, useState } from "react";
 import { Loading, Storefront } from "@/components/storefront/Catalogue";
 import { cartButton, cartResponseError, type CartView } from "@/components/storefront/CartControls";
 
-async function loadCart(signal?: AbortSignal): Promise<CartView | null> {
+type CartResponse = {
+  cart: CartView | null;
+  signedIn: boolean;
+  guest: { differentStore: boolean; accountRevision?: string; guestRevision: string } | null;
+};
+
+async function loadCart(signal?: AbortSignal): Promise<CartResponse> {
   const response = await fetch("/api/cart", { cache: "no-store", signal });
   if (!response.ok) throw new Error((await cartResponseError(response)).message);
-  const data: { cart: CartView | null } = await response.json();
-  return data.cart;
+  return response.json();
 }
 
 export default function CartPage() {
-  const [cart, setCart] = useState<CartView | null | undefined>(undefined);
+  const [data, setData] = useState<CartResponse>();
+  const cart = data?.cart;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -21,7 +27,7 @@ export default function CartPage() {
   useEffect(() => {
     const controller = new AbortController();
     void loadCart(controller.signal).then((value) => {
-      if (!controller.signal.aborted) setCart(value);
+      if (!controller.signal.aborted) setData(value);
     }).catch((failure: Error) => {
       if (!controller.signal.aborted) setError(failure.message);
     });
@@ -38,9 +44,31 @@ export default function CartPage() {
         body: quantity === undefined ? undefined : JSON.stringify({ quantity }),
       });
       if (!response.ok) throw new Error((await cartResponseError(response)).message);
-      setCart(await loadCart());
+      setData(await loadCart());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "تعذّر تحديث السلة.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function merge() {
+    if (!data?.guest) return;
+    const guest = data.guest;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/cart/merge", {
+        method: "POST",
+        headers: guest.differentStore ? { "Content-Type": "application/json" } : undefined,
+        body: guest.differentStore ? JSON.stringify({
+          accountRevision: guest.accountRevision, guestRevision: guest.guestRevision,
+        }) : undefined,
+      });
+      if (!response.ok) throw new Error((await cartResponseError(response)).message);
+      setData(await loadCart());
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "تعذّر دمج السلتين.");
     } finally {
       setBusy(false);
     }
@@ -49,12 +77,22 @@ export default function CartPage() {
   return (
     <Storefront>
       <h1 className="text-3xl font-bold">سلة التسوق</h1>
+      {data?.guest && (
+        <aside className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
+          <p>{data.guest.differentStore
+            ? "سلة الزائر من متجر آخر. تقدر تكمّل بسلة حسابك أو تستبدلها بسلة الزائر."
+            : "في منتجات بسلة الزائر. أعد محاولة نقلها إلى حسابك بعد مراجعة الكميات."}</p>
+          <button className={cartButton} disabled={busy} onClick={() => void merge()}>
+            {data.guest.differentStore ? "استبدال سلة الحساب بسلة الزائر" : "دمج سلة الزائر"}
+          </button>
+        </aside>
+      )}
       {error && (
         <div className="space-y-2">
           <p role="alert" className="text-red-800">{error}</p>
           <button className="underline" disabled={busy} onClick={() => {
             setError("");
-            setCart(undefined);
+            setData(undefined);
             setAttempt((value) => value + 1);
           }}>تحديث السلة</button>
         </div>
@@ -83,6 +121,11 @@ export default function CartPage() {
             ))}
           </ul>
           <p className="font-semibold">{cart.subtotal === null ? "حدّث المنتجات غير المتاحة لحساب المجموع." : <>المجموع الفرعي <bdi dir="ltr">{cart.subtotal} {cart.store?.currency}</bdi></>}</p>
+          {cart.subtotal !== null && (
+            <Link className={cartButton + " inline-flex"} href={data?.signedIn ? "/checkout" : "/merchant/login"}>
+              {data?.signedIn ? "إتمام الشراء" : "سجّل الدخول لإتمام الشراء"}
+            </Link>
+          )}
         </section>
       )}
     </Storefront>

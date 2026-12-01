@@ -12,6 +12,7 @@ export type CartProduct = {
 };
 
 export type CartView = {
+  revision: string;
   store: { name: string; currency: string } | null;
   items: { productId: string; quantity: number; product: CartProduct | null; available: boolean }[];
   subtotal: string | null;
