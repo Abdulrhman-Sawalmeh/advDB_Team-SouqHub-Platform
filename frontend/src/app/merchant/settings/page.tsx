@@ -159,6 +159,7 @@ export default function MerchantSettingsPage() {
   return (
     <main dir="rtl" className="mx-auto max-w-xl p-6">
       <h1 className="mb-4 text-2xl font-bold">إعدادات المتجر</h1>
+      <Link className="w-fit underline" href="/merchant/orders">طلبات المتجر والمبيعات</Link>
 
       <Link href="/merchant/login" className="underline">
         صفحة تسجيل الدخول

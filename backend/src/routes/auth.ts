@@ -9,6 +9,8 @@ import {
   sessionCookieName,
   sessionCookieOptions,
 } from "../auth/session";
+import { mergeBrowserCart } from "../cart/merge";
+import { guestCookie } from "../cart/store";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
 
@@ -94,7 +96,7 @@ authRouter.post("/login", async (req, res) => {
   try {
     const user = await prisma.users.findUnique({
       where: { email },
-      select: { id: true, password_hash: true },
+      select: { id: true, password_hash: true, role: true },
     });
 
     if (!user || !(await verifyPassword(password, user.password_hash))) {
@@ -110,6 +112,10 @@ authRouter.post("/login", async (req, res) => {
       maxAge: sessionCookieMaxAge,
     });
 
+    if (user.role === "CUSTOMER") {
+      // Conflicting or unavailable guest carts remain available for review.
+      await mergeBrowserCart(user.id, req.cookies?.[guestCookie]).catch(() => undefined);
+    }
     res.status(200).json({ message: "Signed in." });
   } catch {
     console.error("Could not create login session.");

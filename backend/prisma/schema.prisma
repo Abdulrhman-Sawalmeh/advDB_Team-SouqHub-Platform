@@ -76,6 +76,7 @@ model orders {
   customers        customers      @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_orders_customer")
   stores           stores         @relation(fields: [store_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_orders_store")
   payments         payments[]
+  checkout_details checkout_order_details?
 
   @@index([customer_id], map: "fk_orders_customer")
   @@index([store_id], map: "fk_orders_store")
@@ -150,6 +151,7 @@ model users {
   tenant_id          Int?                 @db.UnsignedInt
   created_at         DateTime             @default(now()) @db.DateTime(0)
   customer_addresses customer_addresses[]
+  checkout_orders    checkout_order_details[]
   tenants            tenants?             @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_users_tenant")
 
   @@index([tenant_id], map: "fk_users_tenant")
@@ -235,4 +237,18 @@ enum users_role {
   MERCHANT
   CUSTOMER
   ADMIN
+}
+
+model checkout_order_details {
+  order_id       BigInt @id @db.UnsignedBigInt
+  user_id        Int    @db.UnsignedInt
+  cart_revision  String @db.Char(36)
+  recipient_name String @db.VarChar(120)
+  phone          String @db.VarChar(30)
+  address_line   String @db.VarChar(255)
+
+  order orders @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_checkout_order")
+  user  users  @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_checkout_user")
+
+  @@unique([user_id, cart_revision], map: "uq_checkout_user_revision")
 }
