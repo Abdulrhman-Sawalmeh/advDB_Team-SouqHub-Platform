@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useEffect, useState, type FormEvent } from "react";
 
 type Address = {
@@ -149,7 +150,7 @@ export default function CustomerAddressesPage() {
 
       <nav className="flex flex-wrap gap-4">
         <Link href="/customer/profile" className="underline">حسابي</Link>
-        <Link href="/merchant/login" className="underline">تسجيل الدخول</Link>
+        <SessionLinks variant="inline" />
       </nav>
 
       <p role="status">{message || (addresses === null ? "جارٍ تحميل العناوين…" : "")}</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useState, type FormEvent } from "react";
 
 const inputClass = "rounded border p-2";
@@ -103,9 +103,9 @@ export default function CustomerRegistrationPage() {
         <p role="status">{message}</p>
       </form>
 
-      <Link href="/merchant/login" className="mt-4 inline-block underline">
-        تسجيل الدخول
-      </Link>
+      <nav className="mt-4 flex flex-wrap gap-4">
+        <SessionLinks variant="inline" />
+      </nav>
     </main>
   );
 }

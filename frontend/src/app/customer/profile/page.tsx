@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useEffect, useState, type FormEvent } from "react";
 
 type Account = {
@@ -111,9 +112,9 @@ export default function CustomerProfilePage() {
     <main dir="rtl" className="mx-auto grid max-w-lg gap-5 p-6">
       <h1 className="text-2xl font-bold">حسابي</h1>
 
-      <Link href="/merchant/login" className="w-fit underline">
-        صفحة تسجيل الدخول
-      </Link>
+      <nav className="flex flex-wrap gap-4">
+        <SessionLinks variant="inline" />
+      </nav>
 
       {isLoading && <p>جارٍ تحميل الحساب…</p>}
 
