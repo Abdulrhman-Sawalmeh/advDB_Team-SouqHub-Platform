@@ -118,6 +118,10 @@ test("Stage 4 journey: registration, admin approval, catalogue, search, purchase
     expect(await admin.post("/api/admin/categories", { name: "x".repeat(61) }), 400, "category name too long");
     const publicCategories = expect(await anonymous.get("/api/categories"), 200, "active categories").categories;
     assert.ok(publicCategories.includes(categoryName));
+    // A new category has no products: the admin list must still serialize (BigInt regression).
+    const adminList = expect(await admin.get("/api/admin/categories"), 200, "admin category list").categories;
+    assert.deepEqual(adminList.find((c: { id: number }) => c.id === category.id),
+      { id: category.id, name: categoryName, isActive: true, productCount: 0 });
 
     // ---- Merchant registers; the store waits for approval -----------------
     const merchant = actor();
@@ -172,6 +176,8 @@ test("Stage 4 journey: registration, admin approval, catalogue, search, purchase
     const renamedTo = "Lighting " + suffix;
     const renamed = expect(await admin.patch("/api/admin/categories/" + category.id, { name: renamedTo }), 200, "rename").category;
     assert.deepEqual(renamed, { id: category.id, name: renamedTo, isActive: true, productCount: 1 });
+    const listed = expect(await admin.get("/api/admin/categories"), 200, "admin list after rename").categories;
+    assert.deepEqual(listed.find((c: { id: number }) => c.id === category.id), renamed);
     assert.equal(expect(await anonymous.get("/api/catalog/products/" + productId), 200, "renamed detail").product.category, renamedTo);
     await eventually("renamed category is searchable", async () =>
       (await anonymous.get("/api/catalog/search?category=" + encodeURIComponent(renamedTo))).data?.items?.length === 1);
@@ -225,7 +231,8 @@ test("Stage 4 journey: registration, admin approval, catalogue, search, purchase
     const found = expect(await admin.get("/api/admin/users?q=" + suffix + "&role=CUSTOMER"), 200, "find users").items;
     assert.deepEqual(found.map((u: { email: string }) => u.email), [customerEmail]);
     const customerId: number = found[0].id;
-    expect(await admin.patch("/api/admin/users/" + adminId + "/status", { status: "SUSPENDED" }), 409, "self-suspension");
+    const self = expect(await admin.patch("/api/admin/users/" + adminId + "/status", { status: "SUSPENDED" }), 409, "self-suspension");
+    assert.equal(self.code, "SELF_CHANGE", "the self rule applies, not only the admin rule");
     expect(await admin.patch("/api/admin/users/" + otherAdminId + "/status", { status: "SUSPENDED" }), 409, "suspend another admin");
     expect(await admin.patch("/api/admin/users/" + customerId + "/status", { status: "BANNED" }), 400, "invalid status");
     const suspension = expect(await admin.patch("/api/admin/users/" + customerId + "/status", { status: "SUSPENDED" }), 200, "suspend customer");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canChangeUserStatus, isStoreAction, storeActions } from "../src/admin/rules";
-import { categoryName } from "../src/categories/repository";
+import { categoryName, toCategory } from "../src/categories/repository";
 
 test("store actions allow only the documented status changes", () => {
   assert.deepEqual(storeActions, {
@@ -28,4 +28,13 @@ test("category names are trimmed, bounded to the products column and printable",
   assert.equal(categoryName.parse("إلكترونيات"), "إلكترونيات");
   assert.equal(categoryName.parse("x".repeat(60)).length, 60);
   for (const bad of ["", "   ", "x".repeat(61), "a\nb", 5, null]) assert.equal(categoryName.safeParse(bad).success, false);
+});
+
+test("a category row from raw SQL with no products serializes to plain JSON numbers", () => {
+  // The MariaDB adapter returns INT UNSIGNED and COUNT(*) as BigInt; res.json() throws on BigInt.
+  const category = toCategory({ id: 16n, name: "Stationery", isActive: 1, productCount: 0n });
+  assert.deepEqual(category, { id: 16, name: "Stationery", isActive: true, productCount: 0 });
+  assert.equal(JSON.stringify(category), '{"id":16,"name":"Stationery","isActive":true,"productCount":0}');
+  assert.deepEqual(toCategory({ id: 3, name: "Books", isActive: 0, productCount: 12n }),
+    { id: 3, name: "Books", isActive: false, productCount: 12 });
 });

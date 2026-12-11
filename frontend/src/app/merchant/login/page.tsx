@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 type SessionUser = {
@@ -28,6 +29,7 @@ async function getCurrentUser(signal?: AbortSignal): Promise<SessionUser | null>
 }
 
 export default function MerchantLoginPage() {
+  const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [isBusy, setIsBusy] = useState(true);
   const [message, setMessage] = useState("");
@@ -74,6 +76,11 @@ export default function MerchantLoginPage() {
         return;
       }
 
+      if (response.status === 403) {
+        setMessage("هذا الحساب موقوف من إدارة المنصة.");
+        return;
+      }
+
       if (!response.ok) {
         throw new Error("Sign-in failed.");
       }
@@ -85,6 +92,12 @@ export default function MerchantLoginPage() {
       }
 
       form.reset();
+
+      if (currentUser.role === "ADMIN") {
+        router.replace("/admin");
+        return;
+      }
+
       setUser(currentUser);
     } catch {
       setMessage("تعذّر إكمال تسجيل الدخول. حاول مرة ثانية.");
@@ -123,6 +136,7 @@ export default function MerchantLoginPage() {
           <p dir="ltr" className="text-right">{user.email}</p>
           {user.role === "CUSTOMER" && <Link className="underline" href="/cart">متابعة إلى سلة التسوق</Link>}
           {user.role === "MERCHANT" && <Link className="underline" href="/merchant/orders">الطلبات والمبيعات</Link>}
+          {user.role === "ADMIN" && <Link className="underline" href="/admin">لوحة إدارة المنصة</Link>}
           <button
             type="button"
             onClick={handleLogout}

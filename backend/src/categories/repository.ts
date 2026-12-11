@@ -12,12 +12,14 @@ export class CategoryError extends Error {
   }
 }
 
-type CategoryRow = { id: number; name: string; isActive: number | boolean; productCount: bigint | number };
+// Raw queries through the MariaDB adapter return INT UNSIGNED and COUNT(*) as
+// BigInt, which res.json() cannot serialize. Always convert to plain numbers.
+export type CategoryRow = { id: bigint | number; name: string; isActive: number | boolean; productCount: bigint | number };
 
 export type AdminCategory = { id: number; name: string; isActive: boolean; productCount: number };
 
-function toCategory(row: CategoryRow): AdminCategory {
-  return { id: row.id, name: row.name, isActive: Boolean(row.isActive), productCount: Number(row.productCount) };
+export function toCategory(row: CategoryRow): AdminCategory {
+  return { id: Number(row.id), name: row.name, isActive: Boolean(row.isActive), productCount: Number(row.productCount) };
 }
 
 // Product writes call this inside their transaction. FOR SHARE blocks a

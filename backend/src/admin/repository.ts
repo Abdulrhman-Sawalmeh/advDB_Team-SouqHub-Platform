@@ -109,9 +109,11 @@ export async function listUsers(filter: UserFilter) {
 export async function changeUserStatus(adminId: number, userId: number, status: users_status) {
   const action = status === "SUSPENDED" ? "user.suspend" : "user.reactivate";
   const result = await prisma.$transaction(async (tx) => {
-    const [target] = await tx.$queryRaw<{ id: number; role: users_role; status: users_status }[]>`
+    const [row] = await tx.$queryRaw<{ id: bigint | number; role: users_role; status: users_status }[]>`
       SELECT id, role, status FROM users WHERE id = ${userId} FOR UPDATE`;
-    if (!target) throw new AdminError(404, "USER_NOT_FOUND", "User not found.");
+    if (!row) throw new AdminError(404, "USER_NOT_FOUND", "User not found.");
+    // The adapter returns INT UNSIGNED as BigInt; compare IDs as numbers.
+    const target = { ...row, id: Number(row.id) };
     const decision = canChangeUserStatus(adminId, target, status);
     if (!decision.allowed) throw new AdminError(409, decision.code, decision.message);
     if (target.status === status) return { changed: false, role: target.role };
