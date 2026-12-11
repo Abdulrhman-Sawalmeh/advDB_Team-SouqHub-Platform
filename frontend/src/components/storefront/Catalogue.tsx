@@ -54,17 +54,20 @@ function ErrorState({ message, retry }: { message: string; retry: () => void }) 
 }
 
 const navigation = [{ href: "/", label: "الرئيسية" }, { href: "/products", label: "المنتجات" }, { href: "/stores", label: "المتاجر" }, { href: "/categories", label: "التصنيفات" }, { href: "/cart", label: "السلة" }, { href: "/customer/orders", label: "طلباتي" }];
+// Shown in the header only to signed-out users and customers; merchants and admins get their own area link.
+const ordersLink = navigation[navigation.length - 1];
 
 export function Storefront({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const navLink = ({ href, label }: { href: string; label: string }) => { const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"); return <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "location") : undefined} className={"sh-navLink"}>{label}</Link>; };
   return (
     <div dir="rtl" lang="ar" className={"sh-shell" + " min-h-screen bg-slate-50 text-slate-900"}>
       <header className={"sh-header" + " sticky top-0 z-20 border-b border-slate-200 bg-white"}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Link href="/" className="sh-brand text-2xl font-extrabold text-teal-800" dir="ltr"><span className="sh-brandMark" aria-hidden="true"><BagIcon/></span>SouqHub<span className="sh-brandDot">.</span></Link>
           <nav aria-label="التنقل الرئيسي" className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold">
-            {navigation.map(({ href, label }) => { const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"); return <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "location") : undefined} className={"sh-navLink"}>{label}</Link>; })}
-            <SessionLinks variant="header" actionClass={action} primaryClass={primary} />
+            {navigation.filter(item => item !== ordersLink).map(navLink)}
+            <SessionLinks variant="header" actionClass={action} primaryClass={primary} customerLink={navLink(ordersLink)} />
           </nav>
         </div>
       </header>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 type SessionUser = { name: string; role: string };
 type Session = { state: "loading" } | { state: "guest" } | { state: "user"; user: SessionUser };
@@ -15,8 +15,9 @@ const areaLinks: Record<string, { href: string; label: string }> = {
 /**
  * Sign-in links for guests; name, area link and sign-out for signed-in users.
  * "header" matches the storefront header buttons, "inline" the merchant pages' underlined links.
+ * customerLink is shown only to signed-out users and customers.
  */
-export function SessionLinks({ variant, actionClass = "", primaryClass = "" }: { variant: "header" | "inline"; actionClass?: string; primaryClass?: string }) {
+export function SessionLinks({ variant, actionClass = "", primaryClass = "", customerLink }: { variant: "header" | "inline"; actionClass?: string; primaryClass?: string; customerLink?: ReactNode }) {
   const router = useRouter();
   const [session, setSession] = useState<Session>({ state: "loading" });
   const [busy, setBusy] = useState(false);
@@ -53,6 +54,7 @@ export function SessionLinks({ variant, actionClass = "", primaryClass = "" }: {
   if (session.state === "guest") {
     return variant === "header" ? (
       <>
+        {customerLink}
         <Link href="/merchant/login" className={actionClass}>تسجيل الدخول</Link><Link href="/customer/register">إنشاء حساب</Link>
         <Link href="/merchant/register" className={primaryClass}>افتح متجرك</Link>
       </>
@@ -64,6 +66,7 @@ export function SessionLinks({ variant, actionClass = "", primaryClass = "" }: {
   const area = variant === "header" ? areaLinks[session.user.role] : undefined;
   return (
     <>
+      {session.user.role === "CUSTOMER" && customerLink}
       <span className="text-slate-600">{session.user.name}</span>
       {area && <Link href={area.href} className={actionClass}>{area.label}</Link>}
       <button type="button" disabled={busy} onClick={signOut} className={variant === "header" ? actionClass : "underline disabled:opacity-60"}>
