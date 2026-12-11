@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useEffect, useState, type FormEvent } from "react";
 
 type Store = {
@@ -159,11 +160,10 @@ export default function MerchantSettingsPage() {
   return (
     <main dir="rtl" className="mx-auto max-w-xl p-6">
       <h1 className="mb-4 text-2xl font-bold">إعدادات المتجر</h1>
-      <Link className="w-fit underline" href="/merchant/orders">طلبات المتجر والمبيعات</Link>
-
-      <Link href="/merchant/login" className="underline">
-        صفحة تسجيل الدخول
-      </Link>
+      <nav className="flex flex-wrap gap-4">
+        <Link className="underline" href="/merchant/orders">طلبات المتجر والمبيعات</Link>
+        <SessionLinks variant="inline" />
+      </nav>
 
       <div className="mt-6 grid gap-4">
         <p role="status">{message || (stores === null ? "جارٍ تحميل المتاجر…" : "")}</p>

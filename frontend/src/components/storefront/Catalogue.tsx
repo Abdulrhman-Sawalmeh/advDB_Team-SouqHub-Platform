@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AddToCart } from "./CartControls";
+import { SessionLinks } from "@/components/SessionLinks";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
@@ -63,8 +64,7 @@ export function Storefront({ children }: { children: ReactNode }) {
           <Link href="/" className="sh-brand text-2xl font-extrabold text-teal-800" dir="ltr"><span className="sh-brandMark" aria-hidden="true"><BagIcon/></span>SouqHub<span className="sh-brandDot">.</span></Link>
           <nav aria-label="التنقل الرئيسي" className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold">
             {navigation.map(({ href, label }) => { const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"); return <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "location") : undefined} className={"sh-navLink"}>{label}</Link>; })}
-            <Link href="/merchant/login" className={action}>تسجيل الدخول</Link><Link href="/customer/register">إنشاء حساب</Link>
-            <Link href="/merchant/register" className={primary}>افتح متجرك</Link>
+            <SessionLinks variant="header" actionClass={action} primaryClass={primary} />
           </nav>
         </div>
       </header>

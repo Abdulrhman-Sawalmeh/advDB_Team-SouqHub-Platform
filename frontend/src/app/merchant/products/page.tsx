@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useEffect, useState, type FormEvent } from "react";
 
 type Store = {
@@ -377,7 +378,7 @@ export default function MerchantProductsPage() {
 
       <nav className="flex flex-wrap gap-4">
         <Link href="/merchant/settings" className="underline">إعدادات المتجر</Link>
-        <Link href="/merchant/login" className="underline">تسجيل الدخول</Link>
+        <SessionLinks variant="inline" />
       </nav>
 
       {message && <p role="status">{message}</p>}

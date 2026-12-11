@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useEffect, useState, type FormEvent } from "react";
 import { Loading, Storefront } from "@/components/storefront/Catalogue";
 import { cartButton } from "@/components/storefront/CartControls";
@@ -73,7 +74,7 @@ export default function MerchantOrdersPage() {
       <h1 className="text-3xl font-bold">طلبات المتجر والمبيعات</h1>
       <div className="flex gap-4">
         <Link href="/merchant/settings" className="underline">إعدادات المتجر</Link>
-        <Link href="/merchant/login" className="underline">تسجيل الدخول</Link>
+        <SessionLinks variant="inline" />
       </div>
       {error && <p role="alert">{error}</p>}
       {!stores && !error && <Loading />}
