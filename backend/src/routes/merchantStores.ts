@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { getSessionUserId, sessionCookieName } from "../auth/session";
+import { AuthError, requireUser, sendAuthError } from "../auth/middleware";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
 
@@ -42,29 +42,20 @@ async function getMerchantTenantId(
   req: Request,
   res: Response,
 ): Promise<number | null> {
-  const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
+  try {
+    const user = await requireUser(req, res, ["MERCHANT"], "Merchant access required.");
 
-  if (userId === null) {
-    res.status(401).json({ message: "Sign in first." });
+    if (user.tenantId === null) {
+      res.status(403).json({ message: "Merchant access required." });
+      return null;
+    }
+
+    return user.tenantId;
+  } catch (error) {
+    if (!(error instanceof AuthError)) throw error;
+    sendAuthError(res, error);
     return null;
   }
-
-  const user = await prisma.users.findUnique({
-    where: { id: userId },
-    select: { role: true, tenant_id: true },
-  });
-
-  if (!user) {
-    res.status(401).json({ message: "Sign in first." });
-    return null;
-  }
-
-  if (user.role !== "MERCHANT" || user.tenant_id === null) {
-    res.status(403).json({ message: "Merchant access required." });
-    return null;
-  }
-
-  return user.tenant_id;
 }
 
 merchantStoresRouter.use((_req, res, next) => {

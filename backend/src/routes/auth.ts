@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
+import { AuthError, getSessionUser, sendAuthError } from "../auth/middleware";
 import { hashPassword, verifyPassword } from "../auth/password";
 import {
   createSession,
-  getSessionUserId,
   revokeSession,
   sessionCookieMaxAge,
   sessionCookieName,
@@ -13,6 +13,7 @@ import { mergeBrowserCart } from "../cart/merge";
 import { guestCookie } from "../cart/store";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
+import { logEvent } from "../observability/logger";
 
 export const authRouter = Router();
 
@@ -35,6 +36,7 @@ const publicUserFields = {
   email: true,
   role: true,
   tenant_id: true,
+  status: true,
 } as const;
 
 authRouter.use((_req, res, next) => {
@@ -96,11 +98,19 @@ authRouter.post("/login", async (req, res) => {
   try {
     const user = await prisma.users.findUnique({
       where: { email },
-      select: { id: true, password_hash: true, role: true },
+      select: { id: true, password_hash: true, role: true, status: true },
     });
 
     if (!user || !(await verifyPassword(password, user.password_hash))) {
+      logEvent("warn", "auth.login_failed", { reason: "credentials" });
       res.status(401).json({ message: "Invalid email or password." });
+      return;
+    }
+
+    // Checked after the password so account status is not revealed to guessers.
+    if (user.status !== "ACTIVE") {
+      logEvent("warn", "auth.login_failed", { reason: "suspended", user: { id: user.id, role: user.role } });
+      res.status(403).json({ code: "ACCOUNT_SUSPENDED", message: "This account is suspended." });
       return;
     }
 
@@ -116,6 +126,7 @@ authRouter.post("/login", async (req, res) => {
       // Conflicting or unavailable guest carts remain available for review.
       await mergeBrowserCart(user.id, req.cookies?.[guestCookie]).catch(() => undefined);
     }
+    logEvent("info", "auth.login_succeeded", { user: { id: user.id, role: user.role } });
     res.status(200).json({ message: "Signed in." });
   } catch {
     console.error("Could not create login session.");
@@ -125,15 +136,15 @@ authRouter.post("/login", async (req, res) => {
 
 authRouter.get("/me", async (req, res) => {
   try {
-    const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
+    const sessionUser = await getSessionUser(req, res);
 
-    if (userId === null) {
+    if (!sessionUser) {
       res.status(401).json({ message: "Sign in first." });
       return;
     }
 
     const user = await prisma.users.findUnique({
-      where: { id: userId },
+      where: { id: sessionUser.id },
       select: publicUserFields,
     });
 
@@ -143,7 +154,11 @@ authRouter.get("/me", async (req, res) => {
     }
 
     res.json({ user });
-  } catch {
+  } catch (error) {
+    if (error instanceof AuthError) {
+      sendAuthError(res, error);
+      return;
+    }
     console.error("Could not read login session.");
     res.status(503).json({ message: "Session is temporarily unavailable." });
   }

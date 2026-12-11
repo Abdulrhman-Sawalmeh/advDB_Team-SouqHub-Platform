@@ -1,5 +1,10 @@
 // Native fetch keeps the existing locked dependency set unchanged.
-export const productAlias = "souqhub-products";
+// Configurable so integration tests never rebuild the development index.
+export const productAlias = (() => {
+  const name = process.env.ELASTICSEARCH_PRODUCT_ALIAS || "souqhub-products";
+  if (!/^[a-z0-9][a-z0-9_-]{0,99}$/.test(name)) throw new Error("Invalid ELASTICSEARCH_PRODUCT_ALIAS.");
+  return name;
+})();
 
 export class ElasticError extends Error {
   constructor(readonly status: number) { super("Elasticsearch request failed (" + status + ")."); }

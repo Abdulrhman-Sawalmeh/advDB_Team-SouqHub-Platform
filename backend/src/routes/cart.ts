@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Router, type ErrorRequestHandler, type Request, type Response } from "express";
 import { z } from "zod";
-import { getSessionUserId, redis, sessionCookieName, sessionCookieOptions } from "../auth/session";
+import { AuthError, getSessionUser, sendAuthError } from "../auth/middleware";
+import { redis, sessionCookieOptions } from "../auth/session";
 import { CartError, cents, changeCart, decimal, maxQuantity, type Cart, type CartChange } from "../cart/model";
 import { catalogRepository, getPublicProductsByIds } from "../catalog/repository";
 import { mergeBrowserCart, mergeInput } from "../cart/merge";
 import { cartTtlSeconds as ttl, customerCartKey, deserializeCart, guestCartKey, guestCookie } from "../cart/store";
-import { prisma } from "../db/prisma";
 
 const uuid = z.uuid();
 const productId = z.string().regex(/^[1-9]\d{0,19}$/)
@@ -32,13 +32,12 @@ const compareAndSwap = [
 ].join("\n");
 
 async function cartKey(req: Request, res: Response, allowCreate = false) {
-  const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
-  if (userId !== null) {
-    const user = await prisma.users.findUnique({ where: { id: userId }, select: { role: true } });
-    if (user?.role !== "CUSTOMER") {
+  const user = await getSessionUser(req, res);
+  if (user) {
+    if (user.role !== "CUSTOMER") {
       throw new CartError(403, "CUSTOMER_REQUIRED", "Sign in with a customer account to use the cart.");
     }
-    return customerCartKey(userId);
+    return customerCartKey(user.id);
   }
 
   const guestId = uuid.safeParse(req.cookies?.[guestCookie]);
@@ -113,8 +112,9 @@ cartRouter.get("/", async (req, res) => {
 });
 
 cartRouter.post("/merge", async (req, res) => {
-  const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
-  if (userId === null) throw new CartError(401, "SIGN_IN_REQUIRED", "Sign in first.");
+  const user = await getSessionUser(req, res);
+  if (!user) throw new CartError(401, "SIGN_IN_REQUIRED", "Sign in first.");
+  const userId = user.id;
   await cartKey(req, res);
   const input = mergeInput.optional().safeParse(req.body);
   if (!input.success) throw new CartError(400, "INVALID_ITEM", "Invalid cart confirmation.");
@@ -162,6 +162,7 @@ cartRouter.delete("/items/:productId", async (req, res) => {
 
 const handleError: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) return next(error);
+  if (error instanceof AuthError) return sendAuthError(res, error);
   if (error instanceof CartError) {
     res.status(error.status).json({ code: error.code, message: error.message, revision: error.revision });
     return;
