@@ -213,11 +213,13 @@ export async function salesReport(owner: Merchant, start: string, end: string) {
     total.orders += day.orders;
     totals.set(day.currency, total);
   }
+  // Filter the scoped order/date window before joining items/products. On skewed
+  // stores MySQL otherwise chose product-first and read all historical items.
   const topProducts = await prisma.$queryRaw<{ productId: string; title: string; quantity: string }[]>`
     SELECT CAST(p.id AS CHAR) AS productId, p.title, CAST(SUM(i.quantity) AS CHAR) AS quantity
     FROM orders o
-      INNER JOIN order_items i ON i.order_id = o.id AND i.tenant_id = o.tenant_id
-      INNER JOIN products p ON p.id = i.product_id AND p.tenant_id = o.tenant_id AND p.store_id = o.store_id
+      STRAIGHT_JOIN order_items i ON i.order_id = o.id AND i.tenant_id = o.tenant_id
+      STRAIGHT_JOIN products p ON p.id = i.product_id AND p.tenant_id = o.tenant_id AND p.store_id = o.store_id
     WHERE o.tenant_id = ${owner.tenantId} AND o.store_id = ${owner.storeId}
       AND o.created_at >= ${start} AND o.created_at < DATE_ADD(${end}, INTERVAL 1 DAY)
       AND o.status IN ('paid', 'delivered')

@@ -68,8 +68,9 @@ absent. Compare query plans and timings **before and after** with
 `EXPLAIN ANALYZE` on the sales report date-range query, top-product join,
 admin daily aggregation and status counts. Record dataset size, test
 hardware, warm/cold cache and timing. Index construction may take considerable
-time and disk on a 50M-row database. No claim of measured scale performance
-is made until this exercise runs against the course dataset.
+time and disk on a 50M-row database. The synthetic course-scale measurements are recorded in
+[the verification report](final-review-verification.md); results on the
+original course dataset still need to be measured if supplied.
 
 ### Independent integration regression
 

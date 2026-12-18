@@ -61,10 +61,86 @@ to a shared database without reviewing existing indexes, disk space and
 maintenance windows. Repeat the benchmarks for the actual dataset and
 distribution before claiming course-scale performance.
 
+## Course-scale synthetic benchmark (follow-up, 2026-12-18)
+
+All counts below were verified with real SQL `COUNT(*)` on a fresh MySQL
+8.4.9 instance after all seven migrations. The seed loaded **50,000,000
+orders and events combined**, plus 6,000,000 order items:
+
+| Table or group | Verified rows |
+| --- | ---: |
+| Stores | 200 |
+| Orders | 6,000,000 |
+| Events | 44,000,000 |
+| Order items | 6,000,000 |
+| Orders in 10 largest stores | 4,800,000 (80%) |
+
+The dataset is artificial; it is not the original course dataset. One item
+per order, one currency, 10 products per store, and 730 days of generated
+timestamps. These choices simplify the workload and limit generalization.
+MySQL used a 1 GiB InnoDB buffer pool, a 512 MiB redo log, local virtual-disk
+workspace, no binary logging and `innodb_flush_log_at_trx_commit=2` for the
+disposable test. The exposed environment reported 9 CPUs and approximately
+9.75 GiB RAM. No cache flush was forced; runs have mixed cache effects.
+
+The following results are root-operator last-row times from real
+`EXPLAIN ANALYZE` plans, median of three consecutive runs per condition.
+The 30-day dates are 2026-06-01 through 2026-06-30. The platform daily
+query uses a fixed equivalent 30-day window. No HTTP latency or event
+analytics latency was measured.
+
+| Query | Original, no optional indexes (ms) | Original with indexes (ms) | Final query with indexes (ms) |
+| --- | ---: | ---: | ---: |
+| Large merchant daily sales | 939 | 54.8 | 54.8 |
+| Large merchant top products | 2909 | 4398 | 99.3 |
+| Small merchant daily sales | 21.5 | 1.22 | 1.22 |
+| Small merchant top products | 41.9 | 17.1 | 2.41 |
+| Platform daily sales | 1881 | 502 | 502 |
+| Platform orders by status | 3557 | 2162 | 2162 |
+
+The index-only large merchant top-products query regressed: the optimizer
+selected a product-first nested loop and examined 480,000 historical order
+items to find 7,680 qualifying paid/delivered items. We changed the actual
+API query to `STRAIGHT_JOIN`, starting from the scoped order/date range,
+then joining the items and products with the same tenant and store checks.
+For both tested merchants, executing both versions returned identical rows
+(including product IDs, titles, quantities, and ordering). The optimized
+query also worked without optional indexes: medians 956 ms (large merchant)
+and 16.8 ms (small merchant). The large-merchant final median of 99.3 ms is
+approximately 29x faster than the original unindexed query in this workload.
+The other four queries were not changed; indexed measurements are reused
+for them. Status aggregation still reads all 6M orders through the status
+index and is the heaviest of the final measured queries.
+
+Reproducibility: `backend/sql/benchmark/seed-scale.sh`,
+`backend/sql/benchmark/report-plans.sql`, and
+`backend/sql/optional/report_indexes.sql`. For the original top-products
+comparison, replace only `STRAIGHT_JOIN` with `JOIN` in the top-product
+queries. See [raw benchmark evidence](scale50-benchmark-evidence.txt).
+The optional indexes were built only on the isolated benchmark instance,
+not the team's database.
+
+Post-tuning: strict TypeScript and 25/25 automated tests passed again.
+The independent MySQL/Redis integration regression also passed (~6.2 s),
+including exact report totals and top-product correctness. The complete
+Stage 4 journey was rerun after the tuning and passed (~17.5 s) on the same
+real Elasticsearch 8.17.0 compatibility environment.
+
+## Exact Compose runtime verification
+
+A repeatable CI test was added at `.github/workflows/final-review-integration.yml`
+and `scripts/verify-compose.sh`. The [initial run](https://github.com/Abdulrhman-Sawalmeh/advDB_Team-SouqHub-Platform/actions/runs/50337895281)
+was started for commit `b3e844402a6d48fd57ffede54d5984bfb037b10a`. Its
+final conclusion has not yet been observed; no claim of verified
+Elasticsearch/Kibana 9.3.3 startup or dashboard import is made until the
+run succeeds. The run is independent of the local compatibility fallback.
+
 ## Remaining release checks
 
-1. Run the full Compose stack with Elasticsearch and Kibana **9.3.3**;
-   rerun the journey and import/verify the Kibana dashboard.
-2. Measure the actual full course dataset and collect query plans/timings.
+1. Obtain a successful exact-version six-service Compose CI run, or run
+   `scripts/verify-compose.sh` on a compatible Docker host.
+2. The synthetic workload now meets the stated scale/distribution. If the
+   instructor supplies the original course dataset, repeat the report
+   benchmarks against that dataset. Review index deployment with the team.
 3. Review and merge PR #6 into `final_features`, then PR #5 into `develop`
    only after the owners accept the release checks. No merge was performed.
