@@ -30,7 +30,14 @@ cleanup() {
 trap 'cleanup $?' EXIT
 # Compose healthchecks, versions, backend/frontend startup.
 compose config --quiet
-compose up -d --build --wait --wait-timeout 600
+compose build
+# Free only unused Docker build cache on the disposable GitHub-hosted runner.
+# The locally built images remain available; never prune a developer's cache.
+if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+  docker builder prune --force
+  df -h /
+fi
+compose up -d --wait --wait-timeout 600
 for url in http://127.0.0.1:4000/health/db http://127.0.0.1:4000/health/search http://127.0.0.1:3000/ http://127.0.0.1:5601/api/status; do
   curl --fail --silent --show-error --retry 40 --retry-connrefused --retry-delay 3 "$url" >/dev/null
 done

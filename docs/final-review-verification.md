@@ -130,10 +130,17 @@ real Elasticsearch 8.17.0 compatibility environment.
 
 A repeatable CI test was added at `.github/workflows/final-review-integration.yml`
 and `scripts/verify-compose.sh`. The [initial run](https://github.com/Abdulrhman-Sawalmeh/advDB_Team-SouqHub-Platform/actions/runs/50337895281)
-was started for commit `b3e844402a6d48fd57ffede54d5984bfb037b10a`. Its
-final conclusion has not yet been observed; no claim of verified
-Elasticsearch/Kibana 9.3.3 startup or dashboard import is made until the
-run succeeds. The run is independent of the local compatibility fallback.
+was started for commit `b3e844402a6d48fd57ffede54d5984bfb037b10a`. The
+run built the frontend and backend images and started the six containers.
+MySQL, Redis and **Elasticsearch 9.3.3** were marked healthy. Kibana
+9.3.3 began saved-object migrations but did not become healthy; Elasticsearch
+reported the 90% high disk watermark exceeded (only 4.6 GB, or 6.4% free).
+The run failed rather than claiming a successful full integration.
+The workflow now frees only unused preinstalled SDKs and unused Docker
+build cache on disposable GitHub-hosted runners to avoid the disk bottleneck;
+this does not modify developer or self-hosted machines. The exact full
+journey and dashboard import are still pending a successful rerun.
+The run is independent of the local compatibility fallback.
 
 ## Remaining release checks
 
