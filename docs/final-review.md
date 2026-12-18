@@ -87,3 +87,47 @@ revision, order totals, session revocation, password change and real Redis
 candidate-cache invalidation. The complete Stage 4 journey is still necessary
 for Elasticsearch synchronization and log shipping. See
 [recorded verification results](final-review-verification.md).
+
+### Exact six-service verification (Docker required)
+
+On a clean checkout with Docker/Compose, Node 22+, curl, jq, and openssl
+installed, run from the repository root:
+
+```sh
+bash scripts/verify-compose.sh
+```
+
+The script creates an isolated temporary Compose project and test-only
+databases, imports the structure-only fixture, uses random temporary
+credentials, runs the checkout and final-review integration and the entire
+Stage 4 journey, verifies Elasticsearch/Kibana **9.3.3**, and imports the
+monitoring dashboard. Its ports must be free. It refuses to overwrite an
+existing `local/course-schema.sql` and cleans up only its own Compose project.
+The verification workflow in GitHub Actions runs the same script on the final
+review branch. It must complete successfully before its results are claimed.
+
+### Course-scale synthetic benchmark
+
+The course asks for approximately 50 million **orders and events combined**,
+with skewed store sizes. A repeatable synthetic seed is available in
+`backend/sql/benchmark/seed-scale.sh`. It creates 200 stores, 6 million orders,
+6 million order items, and 44 million events (50 million orders plus events),
+with 80% of rows belonging to 10 large stores. These are artificial rows, not
+the original course dataset. Use an empty, disposable local database named
+`souqhub_benchmark_test` (or suffixed `souqhub_benchmark_test_...`) initialized
+with the structure-only fixture and all seven migrations. Allow substantial
+disk space and time, and use a local benchmark user. Example inside a shell
+where the test account password is provided through a protected option file or
+`MYSQL_PWD`:
+
+```sh
+export DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=souqhub_benchmark_test DB_USER=benchmark
+bash backend/sql/benchmark/seed-scale.sh
+```
+
+Smaller dry runs can override `ORDER_ROWS`, `EVENT_ROWS` and `BATCH_SIZE`.
+This seed refuses a nonempty database or a non-loopback host. Run
+`backend/sql/benchmark/report-plans.sql` three times against the disposable
+database before and after the optional report indexes, which should never be
+applied to the shared database automatically. Record the root operator
+last-row times, configuration and row counts.
