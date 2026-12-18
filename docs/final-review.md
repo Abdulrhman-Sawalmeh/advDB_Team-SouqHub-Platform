@@ -70,3 +70,20 @@ admin daily aggregation and status counts. Record dataset size, test
 hardware, warm/cold cache and timing. Index construction may take considerable
 time and disk on a 50M-row database. No claim of measured scale performance
 is made until this exercise runs against the course dataset.
+
+### Independent integration regression
+
+With the same disposable MySQL/Redis test configuration described above
+(and all seven migrations applied), the final review also has an independent
+integration test that does not require Elasticsearch. From `backend`:
+
+```sh
+node --env-file=.env.test --import tsx --test test/finalReview.integration.ts
+```
+
+It starts its own API server, tests store/product metadata, tenant isolation,
+automatic login, a concurrent cart edit/checkout, recovery of a purchased cart
+revision, order totals, session revocation, password change and real Redis
+candidate-cache invalidation. The complete Stage 4 journey is still necessary
+for Elasticsearch synchronization and log shipping. See
+[recorded verification results](final-review-verification.md).
