@@ -6,6 +6,10 @@ import { mediaUrl } from "../src/catalog/media";
 import { apiDocsRouter } from "../src/routes/apiDocs";
 import { candidateIds } from "../src/search/cache";
 
+// Set a test-only secret before any lazy session module import in this test file.
+const testSecret = process.env.JWT_SECRET ?? "a".repeat(64);
+process.env.JWT_SECRET = testSecret;
+
 test("validate optional merchant media URLs", () => {
   for (const value of [null, undefined, "https://example.test/photo.png"]) assert.ok(mediaUrl.safeParse(value).success);
   for (const value of ["http://example.test/a", "javascript:alert(1)", "data:image/png;base64,AAAA", "https://user:password@example.test/a"]) {
@@ -21,7 +25,6 @@ test("search candidates fall back to Elasticsearch fetch when Redis is disconnec
 });
 
 test("session identity contains version and revoked or legacy tokens are rejected", async (t) => {
-  process.env.JWT_SECRET ??= "a".repeat(64);
   const { createSession, getSessionIdentity, revokeSession, redis } = await import("../src/auth/session");
   const { SignJWT } = await import("jose");
   const cache = new Map<string, string>();
@@ -31,7 +34,7 @@ test("session identity contains version and revoked or legacy tokens are rejecte
   const token = await createSession(37, 4);
   assert.deepEqual(await getSessionIdentity(token), { userId: 37, sessionVersion: 4 });
   const legacy = await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setIssuer("souqhub")
-    .setSubject("37").setJti("legacy").setExpirationTime("1h").sign(Buffer.from(process.env.JWT_SECRET, "hex"));
+    .setSubject("37").setJti("legacy").setExpirationTime("1h").sign(Buffer.from(testSecret, "hex"));
   cache.set("souqhub:session:legacy", "37");
   assert.equal(await getSessionIdentity(legacy), null);
   await revokeSession(token);
