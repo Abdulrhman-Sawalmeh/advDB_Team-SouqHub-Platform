@@ -14,6 +14,8 @@ type Product = {
   id: string;
   sku: string;
   title: string;
+  description: string | null;
+  imageUrl: string | null;
   category: string;
   price: string;
   stockQty: number;
@@ -83,6 +85,12 @@ function ProductForm({
             required className={inputStyle} />
         </label>
 
+        <label className="grid gap-1">وصف المنتج
+          <textarea name="description" maxLength={4000} rows={3} defaultValue={product?.description ?? ""} className={inputStyle}/>
+        </label>
+        <label className="grid gap-1">رابط صورة المنتج (HTTPS)
+          <input name="imageUrl" type="url" maxLength={2048} defaultValue={product?.imageUrl ?? ""} className={inputStyle} dir="ltr"/>
+        </label>
         <label className="grid gap-1">
           التصنيف
           {/* Only active categories are accepted by the API (managed by the admin). */}
@@ -248,6 +256,8 @@ function StoreProducts({ storeId }: { storeId: number }) {
     const values = {
       sku: String(fields.get("sku")).trim(),
       title: String(fields.get("title")).trim(),
+      description: String(fields.get("description")).trim() || null,
+      imageUrl: String(fields.get("imageUrl")).trim() || null,
       category: String(fields.get("category")).trim(),
       price: String(fields.get("price")).trim(),
       stockQty: Number(fields.get("stockQty")),

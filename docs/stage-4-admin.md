@@ -116,6 +116,7 @@ Apply the files in `backend/sql/migrations/` in this order. If you already appli
 4. `create_search_sync_queue.sql`
 5. `create_checkout_order_details.sql`
 6. `create_admin_panel.sql`
+7. `add_final_review_fields.sql`
 
 `create_admin_panel.sql` makes these changes:
 - adds `users.status` (`ACTIVE` by default);
@@ -189,7 +190,7 @@ The test writes data, so it needs **disposable resources**. It refuses to run un
 - `REDIS_URL` names a numbered Redis database;
 - the product alias and the log stream names contain `test`.
 
-1. Create an empty MySQL database `souqhub_stage4_test`. Load the course schema into it and apply the six migrations above. Products aren't needed, because the test creates its own.
+1. Create an empty MySQL database `souqhub_stage4_test`. Load the course schema into it and apply the seven migrations above. Products aren't needed, because the test creates its own.
 2. Create the test configuration:
 
    ```powershell

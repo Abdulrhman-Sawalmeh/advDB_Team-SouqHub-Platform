@@ -1,9 +1,9 @@
 import type { Request, RequestHandler, Response } from "express";
 import { prisma } from "../db/prisma";
 import type { users_role } from "../generated/prisma/enums";
-import { getSessionUserId, revokeSession, sessionCookieName, sessionCookieOptions } from "./session";
+import { getSessionIdentity, revokeSession, sessionCookieName, sessionCookieOptions } from "./session";
 
-export type SessionUser = { id: number; role: users_role; tenantId: number | null };
+export type SessionUser = { id: number; role: users_role; tenantId: number | null; sessionVersion: number };
 
 export class AuthError extends Error {
   constructor(readonly status: 401 | 403, readonly code: string, message: string) {
@@ -18,10 +18,10 @@ const signInRequired = () => new AuthError(401, "SIGN_IN_REQUIRED", "Sign in fir
 export async function getSessionUser(req: Request, res: Response): Promise<SessionUser | null> {
   if (res.locals.sessionUser !== undefined) return res.locals.sessionUser;
   const token = req.cookies?.[sessionCookieName];
-  const userId = await getSessionUserId(token);
-  const user = userId === null ? null : await prisma.users.findUnique({
-    where: { id: userId },
-    select: { id: true, role: true, tenant_id: true, status: true },
+  const identity = await getSessionIdentity(token);
+  const user = identity === null ? null : await prisma.users.findUnique({
+    where: { id: identity.userId },
+    select: { id: true, role: true, tenant_id: true, status: true, session_version: true },
   });
   if (user && user.status !== "ACTIVE") {
     await revokeSession(token).catch(() => undefined);
@@ -29,7 +29,13 @@ export async function getSessionUser(req: Request, res: Response): Promise<Sessi
     res.locals.sessionUser = null;
     throw new AuthError(403, "ACCOUNT_SUSPENDED", "This account is suspended.");
   }
-  const sessionUser = user ? { id: user.id, role: user.role, tenantId: user.tenant_id } : null;
+  if (identity && (!user || user.session_version !== identity.sessionVersion)) {
+    await revokeSession(token).catch(() => undefined);
+    res.clearCookie(sessionCookieName, sessionCookieOptions);
+    res.locals.sessionUser = null;
+    return null;
+  }
+  const sessionUser = user ? { id: user.id, role: user.role, tenantId: user.tenant_id, sessionVersion: user.session_version } : null;
   res.locals.sessionUser = sessionUser;
   return sessionUser;
 }

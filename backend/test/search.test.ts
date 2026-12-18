@@ -4,7 +4,7 @@ import { indexDocument, priceCents, searchBody, matchesCurrentFilters } from "..
 import { searchSchema } from "../src/routes/publicSearch";
 
 test("index preserves BIGINT strings and precise decimal cents", () => {
-  const product = { id: "18446744073709551615", title: "Charger", category: "Electronics", price: "30.01", stockQty: 25, storeId: 201, store: { id: 201, name: "Test", slug: "test", currency: "USD" } };
+  const product = { id: "18446744073709551615", title: "Charger", description: null, imageUrl: null, category: "Electronics", price: "30.01", stockQty: 25, storeId: 201, store: { id: 201, name: "Test", slug: "test", currency: "USD" } };
   assert.equal(indexDocument(product).productId, product.id);
   assert.equal(indexDocument(product).priceCents, 3001);
   assert.equal(priceCents("99999999.99"), 9999999999);

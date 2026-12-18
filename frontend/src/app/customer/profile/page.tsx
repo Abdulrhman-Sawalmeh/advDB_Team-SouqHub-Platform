@@ -108,6 +108,33 @@ export default function CustomerProfilePage() {
     }
   }
 
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSaving) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    if (fields.get("newPassword") !== fields.get("confirmPassword")) {
+      setMessage("تأكيد كلمة المرور غير مطابق.");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const response = await fetch("/api/auth/password", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: fields.get("currentPassword"), newPassword: fields.get("newPassword") }),
+      });
+      if (response.ok) {
+        form.reset();
+        setAccount(null);
+        setMessage("تم تغيير كلمة المرور وإنهاء الجلسات. سجّل دخولك بكلمة المرور الجديدة.");
+      } else if (response.status === 401 || response.status === 403) {
+        setAccount(null);
+        setMessage("سجّل دخولك مرة ثانية.");
+      } else setMessage("تعذّر تغيير كلمة المرور. راجع كلمة المرور الحالية والجديدة.");
+    } catch { setMessage("تعذّر الاتصال. حاول مرة ثانية."); }
+    finally { setIsSaving(false); }
+  }
+
   return (
     <main dir="rtl" className="mx-auto grid max-w-lg gap-5 p-6">
       <h1 className="text-2xl font-bold">حسابي</h1>
@@ -153,6 +180,13 @@ export default function CustomerProfilePage() {
         </form>
       )}
 
+      {account && <form onSubmit={changePassword} className="grid gap-3 rounded border p-4">
+        <h2 className="font-bold">تغيير كلمة المرور</h2>
+        <label className="grid gap-1">كلمة المرور الحالية<input name="currentPassword" type="password" autoComplete="current-password" required maxLength={128} className="rounded border p-2"/></label>
+        <label className="grid gap-1">كلمة المرور الجديدة<input name="newPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={128} className="rounded border p-2"/></label>
+        <label className="grid gap-1">تأكيد كلمة المرور الجديدة<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={128} className="rounded border p-2"/></label>
+        <button disabled={isSaving} className="rounded bg-emerald-700 p-2 text-white">تغيير كلمة المرور</button>
+      </form>}
       <p role="status">{message}</p>
     </main>
   );

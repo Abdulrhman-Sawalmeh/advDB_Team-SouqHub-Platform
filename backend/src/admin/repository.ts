@@ -117,12 +117,11 @@ export async function changeUserStatus(adminId: number, userId: number, status: 
     const decision = canChangeUserStatus(adminId, target, status);
     if (!decision.allowed) throw new AdminError(409, decision.code, decision.message);
     if (target.status === status) return { changed: false, role: target.role };
-    await tx.users.update({ where: { id: userId }, data: { status } });
+    await tx.users.update({ where: { id: userId }, data: { status, session_version: { increment: 1 } } });
     await recordAudit(tx, { adminId, action, targetType: "USER", targetId: userId, details: { from: target.status, to: status } });
     return { changed: true, role: target.role };
   });
-  // Suspension takes effect on the user's next request: every authenticated
-  // route checks users.status and revokes the session it was called with.
+  // Changing status invalidates every previously issued session, including unused ones.
   if (result.changed) {
     logAdminAction({ adminId, action, targetType: "USER", targetId: userId, details: { to: status, role: result.role } });
   }

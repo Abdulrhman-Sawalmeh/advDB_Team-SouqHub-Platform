@@ -49,6 +49,7 @@ test("keeps a failed batch for retry and drops the oldest entries when full", as
   await queue.flush();
   queue.stop();
   assert.deepEqual(sent, [2, 3, 4]);
+  assert.equal(queue.stats.lastError, null, "recovery clears stale failure");
   assert.equal(queue.pending, 0);
 });
 

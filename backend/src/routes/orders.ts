@@ -103,7 +103,7 @@ merchantOrdersRouter.patch("/:storeId/orders/:orderId", async (req, res) => {
 merchantOrdersRouter.get("/:storeId/sales", async (req, res) => {
   const owner = await merchant(req, res);
   const { start, end } = read(reportQuery, req.query);
-  res.json({ days: await salesReport(owner, start, end) });
+  res.json(await salesReport(owner, start, end));
 });
 customerOrdersRouter.use(handleError);
 merchantOrdersRouter.use(handleError);
