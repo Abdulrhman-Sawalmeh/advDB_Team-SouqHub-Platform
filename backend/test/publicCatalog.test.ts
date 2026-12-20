@@ -6,9 +6,9 @@ import { createPublicCatalogRouter } from "../src/routes/publicCatalog";
 import type { CatalogRepository, ProductQuery } from "../src/catalog/repository";
 
 test("public catalogue HTTP contract", async (t) => {
-  const store = { id: 1, name: "Test store", slug: "test-store", description: null, currency: "USD" };
+  const store = { id: 1, name: "Test store", slug: "test-store", description: null, logoUrl: null, contactEmail: null, contactPhone: null, currency: "USD" };
   const product = {
-    id: "9007199254740993", title: "Test product", category: "Books", price: "12.50",
+    id: "9007199254740993", title: "Test product", description: null, imageUrl: null, category: "Books", price: "12.50",
     stockQty: 2, storeId: store.id,
     store: { id: store.id, name: store.name, slug: store.slug, currency: store.currency },
   };

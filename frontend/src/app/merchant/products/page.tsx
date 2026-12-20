@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useEffect, useState, type FormEvent } from "react";
 
 type Store = {
@@ -13,6 +14,8 @@ type Product = {
   id: string;
   sku: string;
   title: string;
+  description: string | null;
+  imageUrl: string | null;
   category: string;
   price: string;
   stockQty: number;
@@ -33,7 +36,7 @@ const primaryButtonStyle =
 function requestError(status: number): string {
   switch (status) {
     case 400:
-      return "راجع حقول المنتج. السعر يقبل منزلتين عشريتين والكمية عدد صحيح.";
+      return "راجع حقول المنتج. اختر تصنيفًا من القائمة، والسعر يقبل منزلتين عشريتين والكمية عدد صحيح.";
     case 401:
       return "انتهت الجلسة. سجّل دخولك مرة ثانية.";
     case 403:
@@ -49,11 +52,13 @@ function requestError(status: number): string {
 
 function ProductForm({
   product,
+  categories,
   disabled,
   onSave,
   onCancel,
 }: {
   product?: Product;
+  categories: string[] | null;
   disabled: boolean;
   onSave: (
     event: FormEvent<HTMLFormElement>,
@@ -80,10 +85,29 @@ function ProductForm({
             required className={inputStyle} />
         </label>
 
+        <label className="grid gap-1">وصف المنتج
+          <textarea name="description" maxLength={4000} rows={3} defaultValue={product?.description ?? ""} className={inputStyle}/>
+        </label>
+        <label className="grid gap-1">رابط صورة المنتج (HTTPS)
+          <input name="imageUrl" type="url" maxLength={2048} defaultValue={product?.imageUrl ?? ""} className={inputStyle} dir="ltr"/>
+        </label>
         <label className="grid gap-1">
           التصنيف
-          <input name="category" defaultValue={product?.category} maxLength={60}
-            required className={inputStyle} />
+          {/* Only active categories are accepted by the API (managed by the admin). */}
+          {/* Remounts when the list arrives so defaultValue can select an option. */}
+          <select key={categories ? "loaded" : "loading"} name="category"
+            defaultValue={product?.category ?? ""}
+            required disabled={!categories} className={inputStyle}>
+            <option value="" disabled>
+              {categories ? "اختر التصنيف" : "جارٍ تحميل التصنيفات…"}
+            </option>
+            {product && categories && !categories.includes(product.category) && (
+              <option value={product.category}>{product.category}</option>
+            )}
+            {categories?.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
         </label>
 
         <label className="grid gap-1">
@@ -125,7 +149,33 @@ function StoreProducts({ storeId }: { storeId: number }) {
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
 
+  const [categories, setCategories] = useState<string[] | null>(null);
+  const [categoryError, setCategoryError] = useState("");
+
   const productsUrl = `/api/merchant/stores/${storeId}/products`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadCategories() {
+      try {
+        const response = await fetch("/api/categories", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Could not load categories.");
+        const data: { categories: string[] } = await response.json();
+        setCategories(data.categories);
+      } catch {
+        if (!controller.signal.aborted) {
+          setCategoryError("تعذّر تحميل قائمة التصنيفات. حدّث الصفحة وحاول مرة ثانية.");
+        }
+      }
+    }
+
+    void loadCategories();
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -206,6 +256,8 @@ function StoreProducts({ storeId }: { storeId: number }) {
     const values = {
       sku: String(fields.get("sku")).trim(),
       title: String(fields.get("title")).trim(),
+      description: String(fields.get("description")).trim() || null,
+      imageUrl: String(fields.get("imageUrl")).trim() || null,
       category: String(fields.get("category")).trim(),
       price: String(fields.get("price")).trim(),
       stockQty: Number(fields.get("stockQty")),
@@ -232,10 +284,11 @@ function StoreProducts({ storeId }: { storeId: number }) {
 
   return (
     <div className="grid gap-5">
-      <ProductForm disabled={isSaving} onSave={handleSave} />
+      {categoryError && <p role="alert">{categoryError}</p>}
+      <ProductForm categories={categories} disabled={isSaving} onSave={handleSave} />
 
       {editing && (
-        <ProductForm key={editing.id} product={editing}
+        <ProductForm key={editing.id} product={editing} categories={categories}
           disabled={isSaving} onSave={handleSave}
           onCancel={() => setEditing(null)} />
       )}
@@ -335,7 +388,7 @@ export default function MerchantProductsPage() {
 
       <nav className="flex flex-wrap gap-4">
         <Link href="/merchant/settings" className="underline">إعدادات المتجر</Link>
-        <Link href="/merchant/login" className="underline">تسجيل الدخول</Link>
+        <SessionLinks variant="inline" />
       </nav>
 
       {message && <p role="status">{message}</p>}

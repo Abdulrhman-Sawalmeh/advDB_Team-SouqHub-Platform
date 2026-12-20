@@ -1,4 +1,4 @@
-# Local development only. Do not expose this unsecured service publicly.
+# Local development only. Do not expose these unsecured services publicly.
 services:
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.3.3
@@ -18,5 +18,28 @@ services:
       timeout: 5s
       retries: 15
       start_period: 30s
+
+  # Stage 4 monitoring: reads the souqhub-logs data stream written by the API.
+  # Open http://localhost:5601 and import docs/kibana/souqhub-monitoring.ndjson.
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.3.3
+    container_name: souqhub-kibana
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+      TELEMETRY_OPTIN: "false"
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    # Kibana's server alone uses about 1 GiB; less starves its browser bundles.
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5601/api/status | grep -q '\"level\":\"available\"' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
 volumes:
   souqhub_elastic_data:

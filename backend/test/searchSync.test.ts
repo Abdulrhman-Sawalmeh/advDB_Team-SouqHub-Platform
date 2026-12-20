@@ -4,7 +4,7 @@ import { buildSyncBulk, bulkSucceeded, processMarker } from "../src/search/syncM
 
 test("sync upserts public products and deletes hidden/missing products without losing BIGINT precision", () => {
   const id = "18446744073709551615";
-  const product = { id, title: "Charger", category: "Electronics", price: "35.10", stockQty: 4, storeId: 201, store: { id: 201, name: "Store", slug: "test", currency: "USD" } };
+  const product = { id, title: "Charger", description: null, imageUrl: null, category: "Electronics", price: "35.10", stockQty: 4, storeId: 201, store: { id: 201, name: "Store", slug: "test", currency: "USD" } };
   const lines = buildSyncBulk([id, "12021"], [product]).trimEnd().split("\n").map(line => JSON.parse(line));
   assert.deepEqual(lines[0], { index: { _id: id } });
   assert.equal(lines[1].priceCents, 3510);

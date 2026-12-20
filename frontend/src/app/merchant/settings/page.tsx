@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useEffect, useState, type FormEvent } from "react";
 
 type Store = {
   id: number;
   name: string;
   description: string | null;
+  logo_url: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
 };
 
@@ -21,6 +25,9 @@ function StoreSettingsForm({ initialStore }: { initialStore: Store }) {
   const [store, setStore] = useState(initialStore);
   const [name, setName] = useState(initialStore.name);
   const [description, setDescription] = useState(initialStore.description ?? "");
+  const [logoUrl, setLogoUrl] = useState(initialStore.logo_url ?? "");
+  const [contactEmail, setContactEmail] = useState(initialStore.contact_email ?? "");
+  const [contactPhone, setContactPhone] = useState(initialStore.contact_phone ?? "");
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -37,7 +44,7 @@ function StoreSettingsForm({ initialStore }: { initialStore: Store }) {
       const response = await fetch(`/api/merchant/stores/${store.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, description }),
+        body: JSON.stringify({ name, description, logoUrl: logoUrl.trim() || null, contactEmail: contactEmail.trim() || null, contactPhone: contactPhone.trim() || null }),
       });
 
       if (response.status === 401) {
@@ -99,6 +106,9 @@ function StoreSettingsForm({ initialStore }: { initialStore: Store }) {
           />
         </label>
 
+        <label className="grid gap-1">رابط شعار المتجر (HTTPS)<input value={logoUrl} onChange={e => setLogoUrl(e.target.value)} type="url" maxLength={2048} dir="ltr" className="rounded border p-2"/></label>
+        <label className="grid gap-1">بريد التواصل<input value={contactEmail} onChange={e => setContactEmail(e.target.value)} type="email" maxLength={190} dir="ltr" className="rounded border p-2"/></label>
+        <label className="grid gap-1">هاتف التواصل<input value={contactPhone} onChange={e => setContactPhone(e.target.value)} type="tel" maxLength={30} dir="ltr" className="rounded border p-2"/></label>
         {canEdit && (
           <button
             type="submit"
@@ -159,11 +169,10 @@ export default function MerchantSettingsPage() {
   return (
     <main dir="rtl" className="mx-auto max-w-xl p-6">
       <h1 className="mb-4 text-2xl font-bold">إعدادات المتجر</h1>
-      <Link className="w-fit underline" href="/merchant/orders">طلبات المتجر والمبيعات</Link>
-
-      <Link href="/merchant/login" className="underline">
-        صفحة تسجيل الدخول
-      </Link>
+      <nav className="flex flex-wrap gap-4">
+        <Link className="underline" href="/merchant/orders">طلبات المتجر والمبيعات</Link>
+        <SessionLinks variant="inline" />
+      </nav>
 
       <div className="mt-6 grid gap-4">
         <p role="status">{message || (stores === null ? "جارٍ تحميل المتاجر…" : "")}</p>

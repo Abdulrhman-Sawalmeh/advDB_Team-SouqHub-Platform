@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useEffect, useState, type FormEvent } from "react";
 import { Loading, Storefront } from "@/components/storefront/Catalogue";
 import { cartButton } from "@/components/storefront/CartControls";
@@ -9,8 +10,11 @@ import { OrderDetails, OrderList, orderRequest } from "@/components/orders/Order
 type Store = { id: number; name: string };
 type SaleDay = { date: string; currency: string; orders: number; sales: string };
 
+type SalesData = { days: SaleDay[]; totals: Omit<SaleDay, "date">[]; topProducts: { productId: string; title: string; quantity: string }[] };
+
 function SalesReport({ endpoint }: { endpoint: string }) {
-  const [days, setDays] = useState<SaleDay[]>();
+  const [report, setReport] = useState<SalesData>();
+  const days = report?.days;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,10 +23,10 @@ function SalesReport({ endpoint }: { endpoint: string }) {
     const fields = new FormData(event.currentTarget);
     const query = new URLSearchParams({ start: String(fields.get("start")), end: String(fields.get("end")) });
     setBusy(true);
-    setDays(undefined);
+    setReport(undefined);
     setError("");
     try {
-      setDays((await orderRequest<{ days: SaleDay[] }>(endpoint + "?" + query)).days);
+      setReport(await orderRequest<SalesData>(endpoint + "?" + query));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "تعذّر تحميل التقرير.");
     } finally {
@@ -39,6 +43,8 @@ function SalesReport({ endpoint }: { endpoint: string }) {
     </form>
     <p className="text-sm">عدد الطلبات يشمل كل الحالات. إيراد المبيعات يشمل الطلبات المدفوعة والمسلّمة.</p>
     {error && <p role="alert" className="text-red-800">{error}</p>}
+    {report && report.totals.length > 0 && <div className="rounded border p-3"><h3 className="font-bold">إجمالي الفترة حسب العملة</h3>{report.totals.map(total => <p key={total.currency}><bdi>{total.sales} {total.currency}</bdi> · {total.orders} طلب</p>)}</div>}
+    {report && <div><h3 className="font-bold">المنتجات الأكثر مبيعًا (حسب الكمية)</h3>{report.topProducts.length ? <ol className="list-decimal pr-5">{report.topProducts.map(product => <li key={product.productId}>{product.title} — {product.quantity}</li>)}</ol> : <p>لا توجد مبيعات مدفوعة أو مسلّمة.</p>}</div>}
     {days && (days.length === 0 ? <p>ما في طلبات ضمن هالفترة.</p> : (
       <table className="w-full text-right">
         <thead><tr><th scope="col">اليوم</th><th scope="col">الطلبات</th><th scope="col">المبيعات</th></tr></thead>
@@ -73,7 +79,7 @@ export default function MerchantOrdersPage() {
       <h1 className="text-3xl font-bold">طلبات المتجر والمبيعات</h1>
       <div className="flex gap-4">
         <Link href="/merchant/settings" className="underline">إعدادات المتجر</Link>
-        <Link href="/merchant/login" className="underline">تسجيل الدخول</Link>
+        <SessionLinks variant="inline" />
       </div>
       {error && <p role="alert">{error}</p>}
       {!stores && !error && <Loading />}

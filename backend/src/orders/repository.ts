@@ -77,7 +77,7 @@ export async function checkout(userId: number, input: Checkout) {
   const order = await prisma.$transaction(async (tx) => {
     // Serialize retries from the same account before checking the unique revision.
     const [user] = await tx.$queryRaw<{ name: string; email: string }[]>`
-      SELECT name, email FROM users WHERE id = ${userId} AND role = 'CUSTOMER' FOR UPDATE`;
+      SELECT name, email FROM users WHERE id = ${userId} AND role = 'CUSTOMER' AND status = 'ACTIVE' FOR UPDATE`;
     if (!user) throw new CartError(403, "CUSTOMER_REQUIRED", "A customer account is required.");
     const saved = await tx.checkout_order_details.findUnique({
       where: { user_id_cart_revision: { user_id: userId, cart_revision: input.revision } },
@@ -196,7 +196,7 @@ export async function transitionOrder(owner: OrderOwner, id: bigint, target: ord
 }
 
 export async function salesReport(owner: Merchant, start: string, end: string) {
-  return prisma.$queryRaw<{ date: string; currency: string; orders: number; sales: string }[]>`
+  const days = await prisma.$queryRaw<{ date: string; currency: string; orders: number; sales: string }[]>`
     SELECT CAST(DATE(created_at) AS CHAR) AS date, currency,
       CAST(COUNT(*) AS DOUBLE) AS orders,
       CAST(SUM(CASE WHEN status IN ('paid','delivered') THEN total ELSE 0 END) AS CHAR) AS sales
@@ -205,4 +205,30 @@ export async function salesReport(owner: Merchant, start: string, end: string) {
       AND created_at >= ${start} AND created_at < DATE_ADD(${end}, INTERVAL 1 DAY)
     GROUP BY date, currency
     ORDER BY date, currency`;
+  const totals = new Map<string, { currency: string; orders: number; cents: bigint }>();
+  for (const day of days) {
+    const total = totals.get(day.currency) ?? { currency: day.currency, orders: 0, cents: 0n };
+    const [whole, fraction = ""] = day.sales.split(".");
+    total.cents += BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+    total.orders += day.orders;
+    totals.set(day.currency, total);
+  }
+  // Filter the scoped order/date window before joining items/products. On skewed
+  // stores MySQL otherwise chose product-first and read all historical items.
+  const topProducts = await prisma.$queryRaw<{ productId: string; title: string; quantity: string }[]>`
+    SELECT CAST(p.id AS CHAR) AS productId, p.title, CAST(SUM(i.quantity) AS CHAR) AS quantity
+    FROM orders o
+      STRAIGHT_JOIN order_items i ON i.order_id = o.id AND i.tenant_id = o.tenant_id
+      STRAIGHT_JOIN products p ON p.id = i.product_id AND p.tenant_id = o.tenant_id AND p.store_id = o.store_id
+    WHERE o.tenant_id = ${owner.tenantId} AND o.store_id = ${owner.storeId}
+      AND o.created_at >= ${start} AND o.created_at < DATE_ADD(${end}, INTERVAL 1 DAY)
+      AND o.status IN ('paid', 'delivered')
+    GROUP BY p.id, p.title
+    ORDER BY SUM(i.quantity) DESC, p.id ASC LIMIT 10`;
+  return {
+    days, topProducts,
+    totals: [...totals.values()].map(({ currency, orders, cents }) => ({
+      currency, orders, sales: (cents / 100n).toString() + "." + (cents % 100n).toString().padStart(2, "0"),
+    })),
+  };
 }

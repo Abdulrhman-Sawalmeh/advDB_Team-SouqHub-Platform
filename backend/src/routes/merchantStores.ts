@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { getSessionUserId, sessionCookieName } from "../auth/session";
+import { AuthError, requireUser, sendAuthError } from "../auth/middleware";
+import { mediaUrl } from "../catalog/media";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
 
@@ -10,6 +11,7 @@ const storeFields = {
   id: true,
   name: true,
   description: true,
+  logo_url: true, contact_email: true, contact_phone: true,
   status: true,
 } as const;
 
@@ -17,9 +19,12 @@ const updateStoreSchema = z
   .strictObject({
     name: z.string().trim().min(1).max(120).optional(),
     description: z.string().trim().max(2000).nullable().optional(),
+    logoUrl: mediaUrl,
+    contactEmail: z.string().trim().max(190).pipe(z.email()).nullable().optional(),
+    contactPhone: z.string().trim().min(3).max(30).regex(/^[+0-9() .-]+$/).nullable().optional(),
   })
   .refine(
-    ({ name, description }) => name !== undefined || description !== undefined,
+    (data) => Object.keys(data).length > 0,
     { message: "Provide a name or description." },
   );
 
@@ -42,29 +47,20 @@ async function getMerchantTenantId(
   req: Request,
   res: Response,
 ): Promise<number | null> {
-  const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
+  try {
+    const user = await requireUser(req, res, ["MERCHANT"], "Merchant access required.");
 
-  if (userId === null) {
-    res.status(401).json({ message: "Sign in first." });
+    if (user.tenantId === null) {
+      res.status(403).json({ message: "Merchant access required." });
+      return null;
+    }
+
+    return user.tenantId;
+  } catch (error) {
+    if (!(error instanceof AuthError)) throw error;
+    sendAuthError(res, error);
     return null;
   }
-
-  const user = await prisma.users.findUnique({
-    where: { id: userId },
-    select: { role: true, tenant_id: true },
-  });
-
-  if (!user) {
-    res.status(401).json({ message: "Sign in first." });
-    return null;
-  }
-
-  if (user.role !== "MERCHANT" || user.tenant_id === null) {
-    res.status(403).json({ message: "Merchant access required." });
-    return null;
-  }
-
-  return user.tenant_id;
 }
 
 merchantStoresRouter.use((_req, res, next) => {
@@ -129,6 +125,7 @@ merchantStoresRouter.get("/:storeId/products", async (req, res) => {
         id: true,
         sku: true,
         title: true,
+        description: true, image_url: true,
         category: true,
         price: true,
         stock_qty: true,
@@ -141,6 +138,7 @@ merchantStoresRouter.get("/:storeId/products", async (req, res) => {
       id: product.id.toString(),
       sku: product.sku,
       title: product.title,
+      description: product.description, imageUrl: product.image_url,
       category: product.category,
       price: product.price.toFixed(2),
       stockQty: product.stock_qty,
@@ -176,7 +174,7 @@ merchantStoresRouter.patch("/:storeId", async (req, res) => {
       return;
     }
 
-    const { name, description } = result.data;
+    const { name, description, logoUrl, contactEmail, contactPhone } = result.data;
 
     try {
       const store = await prisma.stores.update({
@@ -184,6 +182,9 @@ merchantStoresRouter.patch("/:storeId", async (req, res) => {
         data: {
           ...(name !== undefined ? { name } : {}),
           ...(description !== undefined ? { description: description || null } : {}),
+          ...(logoUrl !== undefined ? { logo_url: logoUrl } : {}),
+          ...(contactEmail !== undefined ? { contact_email: contactEmail } : {}),
+          ...(contactPhone !== undefined ? { contact_phone: contactPhone } : {}),
         },
         select: storeFields,
       });

@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "node --watch --env-file-if-exists=.env --import tsx src/server.ts"
+    "dev": "node --watch --env-file-if-exists=.env --import tsx src/server.ts",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "test:journey": "node --env-file=.env.test --import tsx --test test/journey.integration.ts"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,7 @@
     "jose": "6.2.18",
     "mysql2": "3.24.6",
     "redis": "5.12.4",
+    "swagger-ui-dist": "5.36.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -29,5 +31,8 @@
     "prisma": "7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

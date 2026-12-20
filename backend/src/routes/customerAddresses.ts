@@ -1,6 +1,6 @@
 import { Router, type ErrorRequestHandler } from "express";
 import { z } from "zod";
-import { getSessionUserId, sessionCookieName } from "../auth/session";
+import { requireRole } from "../auth/middleware";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
 
@@ -55,32 +55,15 @@ function parseAddressId(value: string): number | null {
   return id <= 4_294_967_295 ? id : null;
 }
 
-customerAddressesRouter.use(async (req, res, next) => {
+customerAddressesRouter.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
+  next();
+});
 
-  const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
+customerAddressesRouter.use(requireRole(["CUSTOMER"], "Customer access required."));
 
-  if (userId === null) {
-    res.status(401).json({ message: "Sign in first." });
-    return;
-  }
-
-  const user = await prisma.users.findUnique({
-    where: { id: userId },
-    select: { role: true },
-  });
-
-  if (!user) {
-    res.status(401).json({ message: "Sign in first." });
-    return;
-  }
-
-  if (user.role !== "CUSTOMER") {
-    res.status(403).json({ message: "Customer access required." });
-    return;
-  }
-
-  res.locals.customerId = userId;
+customerAddressesRouter.use((_req, res, next) => {
+  res.locals.customerId = res.locals.sessionUser.id;
   next();
 });
 

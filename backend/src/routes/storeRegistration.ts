@@ -4,6 +4,7 @@ import { z } from "zod";
 import { hashPassword } from "../auth/password";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
+import { logEvent } from "../observability/logger";
 
 export const storeRegistrationRouter = Router();
 
@@ -81,6 +82,7 @@ storeRegistrationRouter.post("/register", async (req, res) => {
       });
     });
 
+    logEvent("info", "store.registered", { store: { id: store.id, status: store.status } });
     res.status(201).json({ storeId: store.id, status: store.status });
   } catch (error) {
     if (error instanceof DuplicateEmailError) {

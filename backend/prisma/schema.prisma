@@ -103,6 +103,8 @@ model products {
   store_id    Int           @db.UnsignedInt
   sku         String        @db.VarChar(40)
   title       String        @db.VarChar(200)
+  description String?       @db.Text
+  image_url   String?       @db.VarChar(2048)
   category    String        @db.VarChar(60)
   price       Decimal       @db.Decimal(10, 2)
   stock_qty   Int           @default(0)
@@ -122,6 +124,9 @@ model stores {
   currency    String        @default("USD") @db.Char(3)
   created_at  DateTime      @db.DateTime(0)
   description String?       @db.Text
+  logo_url    String?       @db.VarChar(2048)
+  contact_email String?     @db.VarChar(190)
+  contact_phone String?     @db.VarChar(30)
   status      stores_status @default(PENDING)
   customers   customers[]
   orders      orders[]
@@ -150,8 +155,11 @@ model users {
   role               users_role
   tenant_id          Int?                 @db.UnsignedInt
   created_at         DateTime             @default(now()) @db.DateTime(0)
+  status             users_status         @default(ACTIVE)
+  session_version    Int                  @default(0) @db.UnsignedInt
   customer_addresses customer_addresses[]
   checkout_orders    checkout_order_details[]
+  admin_actions      admin_audit_log[]
   tenants            tenants?             @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_users_tenant")
 
   @@index([tenant_id], map: "fk_users_tenant")
@@ -237,6 +245,40 @@ enum users_role {
   MERCHANT
   CUSTOMER
   ADMIN
+}
+
+enum users_status {
+  ACTIVE
+  SUSPENDED
+}
+
+model categories {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  name       String   @unique(map: "uq_categories_name") @db.VarChar(60)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now()) @db.DateTime(0)
+  updated_at DateTime @default(now()) @updatedAt @db.DateTime(0)
+}
+
+enum admin_audit_log_target_type {
+  STORE
+  USER
+  CATEGORY
+}
+
+model admin_audit_log {
+  id          BigInt                      @id @default(autoincrement()) @db.UnsignedBigInt
+  admin_id    Int                         @db.UnsignedInt
+  action      String                      @db.VarChar(40)
+  target_type admin_audit_log_target_type
+  target_id   BigInt                      @db.UnsignedBigInt
+  details     Json?
+  created_at  DateTime                    @default(now()) @db.DateTime(3)
+  admin       users                       @relation(fields: [admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_admin_audit_admin")
+
+  @@index([created_at], map: "idx_admin_audit_created")
+  @@index([target_type, target_id], map: "idx_admin_audit_target")
+  @@index([admin_id], map: "fk_admin_audit_admin")
 }
 
 model checkout_order_details {

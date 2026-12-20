@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { AddToCart } from "./CartControls";
+import { SessionLinks } from "@/components/SessionLinks";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
-type Store = { id: number; name: string; slug: string; description: string | null; currency: string };
-type Product = { id: string; title: string; category: string; price: string; stockQty: number; storeId: number; store: Omit<Store, "description"> };
+type Store = { id: number; name: string; slug: string; description: string | null; logoUrl: string | null; contactEmail: string | null; contactPhone: string | null; currency: string };
+type Product = { id: string; title: string; description: string | null; imageUrl: string | null; category: string; price: string; stockQty: number; storeId: number; store: Pick<Store, "id" | "name" | "slug" | "currency"> };
 type Page<T> = { items: T[]; page: number; pageSize: number; hasMore: boolean };
 type Result<T> = { key: string; data: T } | { key: string; error: string };
 
@@ -53,18 +54,20 @@ function ErrorState({ message, retry }: { message: string; retry: () => void }) 
 }
 
 const navigation = [{ href: "/", label: "الرئيسية" }, { href: "/products", label: "المنتجات" }, { href: "/stores", label: "المتاجر" }, { href: "/categories", label: "التصنيفات" }, { href: "/cart", label: "السلة" }, { href: "/customer/orders", label: "طلباتي" }];
+// Shown in the header only to signed-out users and customers; merchants and admins get their own area link.
+const ordersLink = navigation[navigation.length - 1];
 
 export function Storefront({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const navLink = ({ href, label }: { href: string; label: string }) => { const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"); return <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "location") : undefined} className={"sh-navLink"}>{label}</Link>; };
   return (
     <div dir="rtl" lang="ar" className={"sh-shell" + " min-h-screen bg-slate-50 text-slate-900"}>
       <header className={"sh-header" + " sticky top-0 z-20 border-b border-slate-200 bg-white"}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Link href="/" className="sh-brand text-2xl font-extrabold text-teal-800" dir="ltr"><span className="sh-brandMark" aria-hidden="true"><BagIcon/></span>SouqHub<span className="sh-brandDot">.</span></Link>
           <nav aria-label="التنقل الرئيسي" className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold">
-            {navigation.map(({ href, label }) => { const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"); return <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "location") : undefined} className={"sh-navLink"}>{label}</Link>; })}
-            <Link href="/merchant/login" className={action}>تسجيل الدخول</Link><Link href="/customer/register">إنشاء حساب</Link>
-            <Link href="/merchant/register" className={primary}>افتح متجرك</Link>
+            {navigation.filter(item => item !== ordersLink).map(navLink)}
+            <SessionLinks variant="header" actionClass={action} primaryClass={primary} customerLink={navLink(ordersLink)} />
           </nav>
         </div>
       </header>
@@ -122,9 +125,22 @@ function ProductArt({ category }: { category: string }) {
   </div>;
 }
 
+function Media({ src, alt, fallback, className }: { src: string; alt: string; fallback: ReactNode; className: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return fallback;
+  // Merchant URLs are validated on the API; remote files are fetched by the browser only.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt={alt} onError={() => setFailed(true)} referrerPolicy="no-referrer" loading="lazy" className={className}/>;
+}
+
+function ProductPhoto({ product }: { product: Product }) {
+  const fallback = <ProductArt category={product.category}/>;
+  return product.imageUrl ? <Media key={product.imageUrl} src={product.imageUrl} alt={product.title} fallback={fallback} className="h-52 w-full rounded-xl object-contain"/> : fallback;
+}
+
 function ProductCard({ product }: { product: Product }) {
   return <article className={panel + " " + "sh-card" + " flex min-w-0 flex-col gap-3"}>
-    <ProductArt category={product.category}/>
+    <ProductPhoto product={product}/>
     <span className="sh-categoryTag" dir="auto">{product.category}</span>
     <Link href={url("/products/detail", { id: product.id })} className="break-words text-lg font-bold hover:text-teal-700" dir="auto">{product.title}</Link>
     <Link href={url("/stores/detail", { id: product.storeId })} className="break-words text-sm text-slate-600 hover:underline" dir="auto">{product.store.name}</Link>
@@ -299,7 +315,7 @@ export function StoreDetail() {
   return <Storefront>
     <Link className={action} href="/stores">العودة إلى المتاجر</Link>
     {!id ? <Empty>لم يتم تحديد متجر.</Empty> : !result ? <Loading /> : "error" in result ? <ErrorState message={result.error} retry={retry} /> : <>
-      <section className={panel + " " + "sh-enter" + " space-y-3"}><h1 className={heading} dir="auto">{result.data.store.name}</h1>{result.data.store.description && <p dir="auto" className="whitespace-pre-wrap break-words text-slate-600">{result.data.store.description}</p>}<p>عملة المتجر: {result.data.store.currency}</p></section>
+      <section className={panel + " " + "sh-enter" + " space-y-3"}>{result.data.store.logoUrl && <Media key={result.data.store.logoUrl} src={result.data.store.logoUrl} alt={result.data.store.name} fallback={null} className="h-24 w-24 rounded-xl object-contain"/>}<h1 className={heading} dir="auto">{result.data.store.name}</h1>{result.data.store.description && <p dir="auto" className="whitespace-pre-wrap break-words text-slate-600">{result.data.store.description}</p>}<p>عملة المتجر: {result.data.store.currency}</p>{result.data.store.contactEmail && <p>بريد التواصل: <bdi>{result.data.store.contactEmail}</bdi></p>}{result.data.store.contactPhone && <p>هاتف التواصل: <bdi>{result.data.store.contactPhone}</bdi></p>}</section>
       <Section title="منتجات المتجر"><ProductList storeId={String(result.data.store.id)} page={parsePage(params.get("page"))} pagePath="/stores/detail" /></Section>
     </>}
   </Storefront>;
@@ -313,10 +329,11 @@ export function ProductDetail() {
   return <Storefront>
     <Link className={action} href="/products">العودة إلى المنتجات</Link>
     {!id ? <Empty>لم يتم تحديد منتج.</Empty> : !result ? <Loading /> : "error" in result ? <ErrorState message={result.error} retry={retry} /> : product && <article className={panel + " " + "sh-enter" + " " + "sh-detail" + " grid gap-8 p-6 md:grid-cols-2 md:p-10"}>
-      <div className="sh-detailArt"><ProductArt category={product.category}/></div>
+      <div className="sh-detailArt"><ProductPhoto product={product}/></div>
       <div className="flex flex-col justify-center gap-6">
         <Link href={url("/products", { category: product.category })} className="text-sm font-semibold text-teal-700" dir="auto">{product.category}</Link>
         <h1 className="break-words text-3xl font-bold" dir="auto">{product.title}</h1>
+        {product.description && <p dir="auto" className="whitespace-pre-wrap break-words">{product.description}</p>}
         <p>المتجر: <Link href={url("/stores/detail", { id: product.storeId })} className="font-semibold text-teal-800 underline" dir="auto">{product.store.name}</Link></p>
         <p dir="ltr" className="text-right text-3xl font-bold tabular-nums">{product.price} {product.store.currency}</p>
         <Stock qty={product.stockQty} />

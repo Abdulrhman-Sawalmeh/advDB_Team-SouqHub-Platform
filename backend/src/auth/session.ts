@@ -36,11 +36,11 @@ function sessionKey(sessionId: string): string {
   return `souqhub:session:${sessionId}`;
 }
 
-export async function createSession(userId: number): Promise<string> {
+export async function createSession(userId: number, sessionVersion: number): Promise<string> {
   const sessionId = randomUUID();
   const subject = String(userId);
 
-  const token = await new SignJWT({})
+  const token = await new SignJWT({ sv: sessionVersion })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(issuer)
     .setSubject(subject)
@@ -63,7 +63,7 @@ async function readToken(token: unknown) {
     const { payload } = await jwtVerify(token, signingKey, {
       algorithms: ["HS256"],
       issuer,
-      requiredClaims: ["sub", "jti", "exp"],
+      requiredClaims: ["sub", "jti", "exp", "sv"],
     });
 
     if (!payload.sub || !payload.jti) {
@@ -76,13 +76,15 @@ async function readToken(token: unknown) {
       return null;
     }
 
-    return { userId, sessionId: payload.jti };
+    const sessionVersion = payload.sv;
+    if (typeof sessionVersion !== "number" || !Number.isSafeInteger(sessionVersion) || sessionVersion < 0) return null;
+    return { userId, sessionVersion, sessionId: payload.jti };
   } catch {
     return null;
   }
 }
 
-export async function getSessionUserId(token: unknown): Promise<number | null> {
+export async function getSessionIdentity(token: unknown) {
   const session = await readToken(token);
 
   if (!session) {
@@ -91,7 +93,7 @@ export async function getSessionUserId(token: unknown): Promise<number | null> {
 
   const storedUserId = await redis.get(sessionKey(session.sessionId));
 
-  return storedUserId === String(session.userId) ? session.userId : null;
+  return storedUserId === String(session.userId) ? { userId: session.userId, sessionVersion: session.sessionVersion } : null;
 }
 
 export async function revokeSession(token: unknown): Promise<void> {

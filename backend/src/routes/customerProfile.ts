@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { getSessionUserId, sessionCookieName } from "../auth/session";
+import { AuthError, getSessionUser, sendAuthError } from "../auth/middleware";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
 
@@ -14,7 +14,7 @@ customerProfileRouter.patch("/", async (req, res) => {
   res.set("Cache-Control", "no-store");
 
   try {
-    const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
+    const userId = (await getSessionUser(req, res))?.id ?? null;
 
     if (userId === null) {
       res.status(401).json({ message: "Sign in first." });
@@ -44,6 +44,11 @@ customerProfileRouter.patch("/", async (req, res) => {
 
     res.json({ user });
   } catch (error) {
+    if (error instanceof AuthError) {
+      sendAuthError(res, error);
+      return;
+    }
+
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2025"

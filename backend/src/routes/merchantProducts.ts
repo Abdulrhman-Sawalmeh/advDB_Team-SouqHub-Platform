@@ -1,6 +1,8 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { getSessionUserId, sessionCookieName } from "../auth/session";
+import { AuthError, requireUser, sendAuthError } from "../auth/middleware";
+import { mediaUrl } from "../catalog/media";
+import { lockActiveCategory } from "../categories/repository";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
 
@@ -10,6 +12,8 @@ const createProductSchema = z.strictObject({
   sku: z.string().trim().min(1).max(40),
   title: z.string().trim().min(1).max(200),
   category: z.string().trim().min(1).max(60),
+  description: z.string().trim().max(4000).nullable().optional(),
+  imageUrl: mediaUrl,
   price: z.string().trim().regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/),
   stockQty: z.number().int().min(0).max(2_147_483_647),
 });
@@ -25,6 +29,8 @@ const productFields = {
   id: true,
   sku: true,
   title: true,
+  description: true,
+  image_url: true,
   category: true,
   price: true,
   stock_qty: true,
@@ -44,6 +50,8 @@ function toProductResponse(product: Product) {
     id: product.id.toString(),
     sku: product.sku,
     title: product.title,
+    description: product.description,
+    imageUrl: product.image_url,
     category: product.category,
     price: product.price.toFixed(2),
     stockQty: product.stock_qty,
@@ -51,23 +59,10 @@ function toProductResponse(product: Product) {
   };
 }
 
-async function getMerchantStore(req: Request) {
-  const userId = await getSessionUserId(req.cookies?.[sessionCookieName]);
+async function getMerchantStore(req: Request, res: Response) {
+  const user = await requireUser(req, res, ["MERCHANT"], "Merchant access required.");
 
-  if (userId === null) {
-    throw new ProductRequestError(401, "Sign in first.");
-  }
-
-  const user = await prisma.users.findUnique({
-    where: { id: userId },
-    select: { role: true, tenant_id: true },
-  });
-
-  if (!user) {
-    throw new ProductRequestError(401, "Sign in first.");
-  }
-
-  if (user.role !== "MERCHANT" || user.tenant_id === null) {
+  if (user.tenantId === null) {
     throw new ProductRequestError(403, "Merchant access required.");
   }
 
@@ -82,7 +77,7 @@ async function getMerchantStore(req: Request) {
     throw new ProductRequestError(400, "Invalid store ID.");
   }
 
-  return { storeId, tenantId: user.tenant_id };
+  return { storeId, tenantId: user.tenantId };
 }
 
 function withApprovedStore<T>(
@@ -110,7 +105,22 @@ function withApprovedStore<T>(
   });
 }
 
+// Holds a shared lock on the category row until the product write commits, so an
+// admin cannot deactivate or rename it in between. Returns the canonical name.
+async function activeCategory(tx: Prisma.TransactionClient, name: string) {
+  const category = await lockActiveCategory(tx, name);
+  if (!category) {
+    throw new ProductRequestError(400, "Choose one of the active categories.");
+  }
+  return category;
+}
+
 function sendProductError(res: Response, error: unknown) {
+  if (error instanceof AuthError) {
+    sendAuthError(res, error);
+    return;
+  }
+
   if (error instanceof ProductRequestError) {
     res.status(error.status).json({ message: error.message });
     return;
@@ -136,7 +146,7 @@ merchantProductsRouter.post("/:storeId/products", async (req, res) => {
   res.set("Cache-Control", "no-store");
 
   try {
-    const { storeId, tenantId } = await getMerchantStore(req);
+    const { storeId, tenantId } = await getMerchantStore(req, res);
     const input = createProductSchema.safeParse(req.body);
 
     if (!input.success) {
@@ -147,16 +157,17 @@ merchantProductsRouter.post("/:storeId/products", async (req, res) => {
       return;
     }
 
-    const { sku, title, category, price, stockQty } = input.data;
+    const { sku, title, category, price, stockQty, description, imageUrl } = input.data;
 
-    const product = await withApprovedStore(storeId, tenantId, (tx) =>
+    const product = await withApprovedStore(storeId, tenantId, async (tx) =>
       tx.products.create({
         data: {
           tenant_id: tenantId,
           store_id: storeId,
           sku,
           title,
-          category,
+          description: description || null, image_url: imageUrl ?? null,
+          category: await activeCategory(tx, category),
           price,
           stock_qty: stockQty,
           is_active: true,
@@ -176,7 +187,7 @@ merchantProductsRouter.patch("/:storeId/products/:productId", async (req, res) =
   res.set("Cache-Control", "no-store");
 
   try {
-    const { storeId, tenantId } = await getMerchantStore(req);
+    const { storeId, tenantId } = await getMerchantStore(req, res);
     const rawProductId = req.params.productId;
 
     if (!/^[1-9]\d{0,19}$/.test(rawProductId)) {
@@ -199,15 +210,17 @@ merchantProductsRouter.patch("/:storeId/products/:productId", async (req, res) =
       return;
     }
 
-    const { sku, title, category, price, stockQty, isActive } = input.data;
+    const { sku, title, category, price, stockQty, isActive, description, imageUrl } = input.data;
 
-    const product = await withApprovedStore(storeId, tenantId, (tx) =>
+    const product = await withApprovedStore(storeId, tenantId, async (tx) =>
       tx.products.update({
         where: { id: productId, store_id: storeId, tenant_id: tenantId },
         data: {
           ...(sku !== undefined ? { sku } : {}),
           ...(title !== undefined ? { title } : {}),
-          ...(category !== undefined ? { category } : {}),
+          ...(description !== undefined ? { description: description || null } : {}),
+          ...(imageUrl !== undefined ? { image_url: imageUrl } : {}),
+          ...(category !== undefined ? { category: await activeCategory(tx, category) } : {}),
           ...(price !== undefined ? { price } : {}),
           ...(stockQty !== undefined ? { stock_qty: stockQty } : {}),
           ...(isActive !== undefined ? { is_active: isActive } : {}),

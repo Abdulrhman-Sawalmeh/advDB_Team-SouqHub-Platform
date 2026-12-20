@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Loading, Storefront } from "@/components/storefront/Catalogue";
@@ -58,7 +59,7 @@ export default function CheckoutPage() {
     <Storefront>
       <h1 className="text-3xl font-bold">إتمام الشراء</h1>
       <Link className="underline" href="/cart">العودة إلى السلة</Link>
-      {loadingError && <p role="alert">{loadingError} <Link className="underline" href="/merchant/login">تسجيل الدخول</Link></p>}
+      {loadingError && <p role="alert">{loadingError} <SessionLinks variant="inline" /></p>}
       {!data && !loadingError && <Loading />}
       {data && (!cart || cart.subtotal === null) && <p>راجع سلة التسوق قبل إرسال الطلب.</p>}
       {data && data.addresses.length === 0 && <p>أضف عنوانًا أولًا من <Link className="underline" href="/customer/addresses">صفحة العناوين</Link>.</p>}

@@ -1,11 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { SessionLinks } from "@/components/SessionLinks";
 import { useState, type FormEvent } from "react";
 
 const inputClass = "rounded border p-2";
 
 export default function CustomerRegistrationPage() {
+  const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -31,6 +33,7 @@ export default function CustomerRegistrationPage() {
 
       switch (response.status) {
         case 201:
+          if ((await response.json()).signedIn) { router.replace("/"); router.refresh(); break; }
           form.reset();
           setMessage("تم إنشاء حسابك. بتقدر تسجّل دخولك الآن.");
           break;
@@ -103,9 +106,9 @@ export default function CustomerRegistrationPage() {
         <p role="status">{message}</p>
       </form>
 
-      <Link href="/merchant/login" className="mt-4 inline-block underline">
-        تسجيل الدخول
-      </Link>
+      <nav className="mt-4 flex flex-wrap gap-4">
+        <SessionLinks variant="inline" />
+      </nav>
     </main>
   );
 }

@@ -1,0 +1,31 @@
+name: Final review - real Compose integration
+on:
+  push:
+    branches: [fix/final-review]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: souqhub-final-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compose-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reclaim disk space on disposable hosted runner
+        if: runner.environment == 'github-hosted'
+        run: |
+          df -h /
+          # These SDKs are preinstalled and unused by this Node/Docker job.
+          # Do not remove anything on a self-hosted runner.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h /
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Verify real MySQL, Redis, Elasticsearch, Kibana and frontend/backend
+        run: bash scripts/verify-compose.sh
