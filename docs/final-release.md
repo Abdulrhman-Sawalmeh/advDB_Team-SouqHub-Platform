@@ -88,3 +88,17 @@ Run the isolated advanced verification in advance so it can be reproduced; do no
 pause the 15-minute recording for installation. Show actual commands and output;
 do not claim automatic HA, real-time analytics CDC or full transactional sharding.
 Keep your team's Moodle receipt and link to the recorded video in its submission.
+
+### Final full-size backup evidence
+
+After the last shopper/browser purchases the mock data had 200 stores,
+6,000,007 orders, 44,000,007 events and 6,000,007 items. The exact summary count
+was 6,000,007. On this binlog-enabled isolated server, the shipped scheduler fired
+at 17:45:52 UTC and completed at 17:47:21 UTC (89 seconds).
+The compressed archive was 419,547,938 bytes (~400.1 MiB); gzip validation and
+SHA-256 verification passed. Including waiting for the trigger and the external
+checksum check, elapsed time was 97 seconds. See [raw evidence](final-release-evidence.txt).
+The archive is deliberately not committed to Git. Full-size RTO was not measured:
+the small independent PITR/failover drill is a separate verified restore, not a
+claim that this full archive has been restored. Schedule activation on the team's
+device, host backup outside the repo and off-host archive are deployment steps.

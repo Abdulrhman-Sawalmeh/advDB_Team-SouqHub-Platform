@@ -87,3 +87,24 @@ durations (ms): store detail 9.6; store products 29.9; search 59.6; checkout 22.
 large merchant report 123.0; admin overview 540.4. All six passed; cross-tenant sales
 returned 404. These are successful API resource durations from the browser, not total
 rendering time, concurrent-load or p99 guarantees. See [raw final evidence](final-release-evidence.txt).
+
+### Current ten-query rank after the summary optimization
+Controlled workload; each statement ran three times, mean duration sorted descending.
+Raw digests and all ten EXPLAIN ANALYZE outputs are appended to [final release evidence](final-release-evidence.txt).
+
+| Rank | Query | Mean ms | Rows examined (3 runs) |
+| ---: | --- | ---: | ---: |
+| 1 | Platform daily | 425.042 | 720090 |
+| 2 | Merchant top products | 73.517 | 103692 |
+| 3 | Merchant daily | 36.693 | 57690 |
+| 4 | Categories | 2.142 | 6603 |
+| 5 | Merchant order list | 1.327 | 615 |
+| 6 | Platform status summary | 0.931 | 3015 |
+| 7 | Store products | 0.508 | 60 |
+| 8 | Product detail | 0.108 | 3 |
+| 9 | Stores page | 0.099 | 75 |
+| 10 | Store detail | 0.049 | 3 |
+
+Run `BENCHMARK_OUTPUT=/tmp/final-digests bash scripts/benchmark-final-digests.sh`
+on the same dedicated synthetic benchmark DB with protected local DB connection
+environment. This resets server-wide digest summaries and is not for production.
