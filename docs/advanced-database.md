@@ -17,7 +17,7 @@ servers** (primary, replica, shard 0, shard 1, PITR restore) and Redis. It refus
 pre-existing schema, validates server IDs, uses random credentials and only performs
 reset, intentional mistake and promotion operations on its newly created lab instances.
 The script frees its own containers/temporary data at exit. Ports 13410–13414 and 16410
-must be free. Never point its destructive drill at the team's shared database.
+must be free. If the minimal MySQL image does not include mysqlbinlog, install a compatible MySQL client locally and set `MYSQLBINLOG_BIN` to the binary. Never point its destructive drill at the team's shared database.
 Run the same GitHub Actions [advanced workflow](../.github/workflows/advanced-database.yml).
 Native-mode local verification uses the same script and MySQL 8.4.9 executables;
 see [measured evidence](advanced-lab-evidence.txt).

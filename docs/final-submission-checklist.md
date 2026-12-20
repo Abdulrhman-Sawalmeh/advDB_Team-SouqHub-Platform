@@ -8,8 +8,8 @@ features from evidence that must still be captured on the team's actual deployme
 | --- | --- |
 | Milestone 1 (10 pts) | Course milestone earlier work; confirm Moodle submission receipt. |
 | Marketplace flows (15) | Exact six-service CI passed registration, catalogue, search, cart, checkout, history/merchant sales, admin; tests include cross-tenant denial. |
-| Full scale performance / polish (15) | Synthetic SQL counts: 200 stores, 6M orders, 44M events + 6M items; 80% concentrated on 10 stores. Previous report plans measured DB times, not full HTTP latencies. The original provided dataset, all browser flows, and every 1s/2s threshold still require direct demonstration. |
-| T01–T02 (10) | Six report query plans measured three times before/after indexes and tuned joins. Need ten ranked Performance Schema digests with plans, rows examined, measured index write/storage cost; use `backend/sql/advanced/slow-digests.sql` as starting point. |
+| Full scale performance / polish (15) | Synthetic SQL counts: 200 stores, 6M orders, 44M events + 6M items; 80% concentrated on 10 stores. Real HTTP: all three trials passed store/products/search/merchant/checkout thresholds; admin first request 2.93s missed 2s, next two <1s. Team original dataset/browser timings remain to demonstrate. |
+| T01–T02 (10) | Ten ranked controlled Performance Schema digests, 20 EXPLAIN ANALYZE plans, before/after rows/time, three write trials and index storage measured. See [course-scale performance](course-scale-performance.md). |
 | T04–T05 (10) | Business atomic checkout, order cancellation/restock and audit transactions; real race/tenant tests, real InnoDB 1213 deadlock reproduced and fixed with ordered locks and bounded retry. |
 | T06 partitioning (6) | Actual RANGE partitions on physical analytics tables; EXPLAIN verifies narrow/cross-partition access. |
 | T07 backup & recovery (8) | Real dump + binlog PITR to separate server, preserves legitimate stock update and excludes mistake. Schedule script/example provided; deployed recurring backups and full-size RTO remain to prove. |
@@ -22,7 +22,7 @@ features from evidence that must still be captured on the team's actual deployme
 | Bonus Kibana (+5) | Verified exact Kibana 9.3.3, dashboard import and real API log stream. |
 
 Evidence: [advanced lab](advanced-database.md), [raw outputs](advanced-lab-evidence.txt),
-[benchmark](final-review-verification.md), [ERD](schema-erd.md),
+[benchmark](course-scale-performance.md), [ERD](schema-erd.md),
 [exact full-stack verification](https://github.com/Abdulrhman-Sawalmeh/advDB_Team-SouqHub-Platform/actions/runs/50340111465).
 The grading rubric is the instructor's; implementation does not guarantee any awarded mark.
 

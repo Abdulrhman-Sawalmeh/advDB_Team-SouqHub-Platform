@@ -70,7 +70,16 @@ dump(){
 binlog(){
   if [[ "$native" == 1 ]]; then
     MYSQL_PWD="$root_password" "$mysqlbin/mysqlbinlog" --read-from-remote-server -h127.0.0.1 -P13410 -uroot "$@"
-  else compose exec -T -e MYSQL_PWD="$root_password" primary mysqlbinlog --read-from-remote-server -h127.0.0.1 -uroot "$@"; fi
+  elif [[ -n "${MYSQLBINLOG_BIN:-}" ]]; then
+    MYSQL_PWD="$root_password" "$MYSQLBINLOG_BIN" --read-from-remote-server -h127.0.0.1 -P13410 -uroot "$@"
+  elif compose exec -T primary sh -c 'command -v mysqlbinlog >/dev/null'; then
+    compose exec -T -e MYSQL_PWD="$root_password" primary mysqlbinlog --read-from-remote-server -h127.0.0.1 -uroot "$@"
+  elif command -v mysqlbinlog >/dev/null; then
+    MYSQL_PWD="$root_password" mysqlbinlog --read-from-remote-server -h127.0.0.1 -P13410 -uroot "$@"
+  else
+    echo "The minimal Docker image lacks mysqlbinlog. Install the MySQL client and set MYSQLBINLOG_BIN to its executable." >&2
+    return 127
+  fi
 }
 for name in primary replica shard0 shard1 restore; do
   for ((i=0;i<45;i++)); do if sql "$name" -Nse 'SELECT 1' >/dev/null 2>&1; then break; fi; sleep 1; done
@@ -161,7 +170,11 @@ sql primary "$db" -e 'UPDATE products SET stock_qty=0 WHERE id=1;'
 restore_start="$(date +%s)"
 sql restore < "$lab/backup.sql"
 [[ "$(sql restore "$db" -Nse 'SELECT stock_qty FROM products WHERE id=1')" == 100 ]]
-binlog --skip-gtids --start-position="$position" --stop-position="$target" "$file" > "$lab/replay.sql"
+if ! binlog --skip-gtids --start-position="$position" --stop-position="$target" "$file" > "$lab/replay.sql"; then
+  # Docker exec may report missing binaries on stdout (redirected above).
+  head -c 2000 "$lab/replay.sql" >&2
+  exit 1
+fi
 sql restore < "$lab/replay.sql"
 [[ "$(sql restore "$db" -Nse 'SELECT stock_qty FROM products WHERE id=1')" == 105 ]]
 [[ "$(sql restore "$db" -Nse 'SELECT COUNT(*) FROM events')" == 100000 ]]

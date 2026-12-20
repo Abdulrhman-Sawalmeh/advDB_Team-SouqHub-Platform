@@ -32,5 +32,13 @@ jobs:
           DB_NAME: shopdb
           DB_USER: build
           DB_PASSWORD: build
+      - name: Install binary-log client (minimal server image omits mysqlbinlog)
+        run: |
+          if ! command -v mysqlbinlog >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y mysql-client
+          fi
+          mysqlbinlog --version
+          echo "MYSQLBINLOG_BIN=$(command -v mysqlbinlog)" >> "$GITHUB_ENV"
       - name: Verify real partitioned shards, GTID replica, deadlock, PITR and failover
         run: bash scripts/verify-advanced-db.sh

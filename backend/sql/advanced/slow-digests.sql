@@ -13,6 +13,7 @@ FROM performance_schema.events_statements_summary_by_digest
 WHERE SCHEMA_NAME = DATABASE()
   AND COUNT_STAR > 0
   AND DIGEST_TEXT LIKE 'SELECT %'
+  AND DIGEST_TEXT NOT LIKE 'SELECT @@%'
   AND DIGEST_TEXT NOT LIKE '%performance_schema%'
 ORDER BY SUM_TIMER_WAIT / COUNT_STAR DESC
 LIMIT 10;
