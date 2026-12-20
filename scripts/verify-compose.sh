@@ -41,6 +41,13 @@ compose up -d --wait --wait-timeout 600
 for url in http://127.0.0.1:4000/health/db http://127.0.0.1:4000/health/search http://127.0.0.1:3000/ http://127.0.0.1:5601/api/status; do
   curl --fail --silent --show-error --retry 40 --retry-connrefused --retry-delay 3 "$url" >/dev/null
 done
+# The container healthcheck can see an available subcomponent before Kibana's
+# *overall* status becomes available. Wait for the exact status used in the assertion.
+for ((i=0;i<90;i++)); do
+  if curl -fsS http://127.0.0.1:5601/api/status | jq -e '.version.number == "9.3.3" and .status.overall.level == "available"' >/dev/null; then break; fi
+  if ((i==89)); then echo "Kibana overall readiness timed out"; curl -fsS http://127.0.0.1:5601/api/status | jq '{version: .version.number, overall: .status.overall}' || true; exit 1; fi
+  sleep 2
+done
 curl -fsS http://127.0.0.1:9200/ | jq -e '.version.number == "9.3.3"' >/dev/null
 curl -fsS http://127.0.0.1:5601/api/status | jq -e '.version.number == "9.3.3" and .status.overall.level == "available"' >/dev/null
 echo "PASS six-service Compose startup, Elasticsearch/Kibana versions, service health"
@@ -55,7 +62,7 @@ mysql_root(){ compose exec -T -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql mysql -u
 for name in souqhub_stage4_test souqhub_stage3_test; do
   mysql_root -e "CREATE DATABASE \`$name\`; GRANT ALL PRIVILEGES ON \`$name\`.* TO 'souqhub'@'%';"
   mysql_root "$name" < backend/test/fixtures/course-schema.sql
-  for migration in add_store_description_and_status create_users create_customer_addresses create_search_sync_queue create_checkout_order_details create_admin_panel add_final_review_fields; do
+  for migration in add_store_description_and_status create_users create_customer_addresses create_search_sync_queue create_checkout_order_details create_admin_panel add_final_review_fields create_order_status_counts; do
     mysql_root "$name" < "backend/sql/migrations/$migration.sql"
   done
 done
@@ -70,6 +77,7 @@ export ELASTICSEARCH_PRODUCT_ALIAS=souqhub-test-products ELASTICSEARCH_LOG_STREA
   npm test
   node --import tsx --test test/journey.integration.ts
   node --import tsx --test test/finalReview.integration.ts
+  node --import tsx --test test/orderStatusCounts.integration.ts
 )
 # Verify the normal stack's log stream and import the real dashboard into Kibana.
 for ((i=0;i<30;i++)); do

@@ -1,7 +1,7 @@
 name: Final review - real Compose integration
 on:
   push:
-    branches: [fix/final-review]
+    branches: [fix/final-review, feature/final-submission-bonus]
   workflow_dispatch:
 permissions:
   contents: read

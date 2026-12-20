@@ -1,0 +1,44 @@
+name: Advanced database - bonus and recovery
+on:
+  push:
+    branches: [feature/final-submission-bonus]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: souqhub-advanced-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  advanced-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Prepare backend
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx tsc --noEmit
+          npm test
+        env:
+          DB_HOST: localhost
+          DB_PORT: 3306
+          DB_NAME: shopdb
+          DB_USER: build
+          DB_PASSWORD: build
+      - name: Install binary-log client (minimal server image omits mysqlbinlog)
+        run: |
+          if ! command -v mysqlbinlog >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y mysql-client
+          fi
+          mysqlbinlog --version
+          echo "MYSQLBINLOG_BIN=$(command -v mysqlbinlog)" >> "$GITHUB_ENV"
+      - name: Verify real partitioned shards, GTID replica, deadlock, PITR and failover
+        run: bash scripts/verify-advanced-db.sh

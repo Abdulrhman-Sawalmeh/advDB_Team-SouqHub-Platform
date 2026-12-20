@@ -1,0 +1,257 @@
+Final release — native MySQL 8.4.9 scheduled backup & advanced DB, Dec 20 2026
+mysql_version	primary_uuid	primary_gtids
+8.4.9	505eba90-fc9c-11f1-9061-c840e7c72f94	505eba90-fc9c-11f1-9061-c840e7c72f94:1-36
+source_events
+100000
+replica_uuid	replica_gtids	read_only
+525fa07b-fc9c-11f1-9c2d-3f1ac69288f2	505eba90-fc9c-11f1-9061-c840e7c72f94:1-36	1
+replica_events
+100000
+           Replica_IO_Running: Yes
+          Replica_SQL_Running: Yes
+        Seconds_Behind_Source: 0
+                  Source_UUID: 505eba90-fc9c-11f1-9061-c840e7c72f94
+           Retrieved_Gtid_Set: 505eba90-fc9c-11f1-9061-c840e7c72f94:1-36
+            Executed_Gtid_Set: 505eba90-fc9c-11f1-9061-c840e7c72f94:1-36
+                Auto_Position: 1
+ERROR 1290 (HY000) at line 1: The MySQL server is running with the --super-read-only option so it cannot execute this statement
+PASS GTID replication of course schema and 100,000 real event rows; replica rejects writes
+PASS reproduced real deadlock, victim error ER_LOCK_DEADLOCK 1213
+PASS two concurrent workers committed with ascending lock order and bounded deadlock retry
+✔ real InnoDB deadlock and consistent lock order (51.952183ms)
+PASS distinct MySQL server UUIDs 5426c2a0-fc9c-11f1-bf94-bb0c090c1e76 55e73295-fc9c-11f1-ab7e-9d9514a4f9f2
+PASS snapshot replay: 100,000 facts, 50,000 per shard; no duplicates
+PASS tenant routing: merchant 1 → shard 1, merchant 2 → shard 0; cross-tenant API 404, merchant admin API 403
+PASS cross-shard platform total 100000 period January 62192
+✔ physical event shards, tenant-only API, cross-shard admin report, idempotent snapshot (3793.454665ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3976.491861
+uuid	shard_slot	facts
+5426c2a0-fc9c-11f1-bf94-bb0c090c1e76	0	50000
+PARTITION_NAME	TABLE_ROWS
+p_before_2025	0
+p2025	18904
+p2026	31096
+p_future	0
+uuid	shard_slot	facts
+55e73295-fc9c-11f1-ab7e-9d9514a4f9f2	1	50000
+PARTITION_NAME	TABLE_ROWS
+p_before_2025	0
+p2025	18904
+p2026	31096
+p_future	0
+Narrow query plan:
+1	SIMPLE	event_facts	p2026	range	ix_tenant_store_time,ix_event_time	ix_tenant_store_time	15	NULL	15548	100.00	Using where; Using index
+Cross-partition query plan:
+1	SIMPLE	event_facts	p2025,p2026	range	ix_tenant_store_time,ix_event_time	ix_tenant_store_time	15	NULL	25000	100.00	Using where; Using index
+ERROR 3819 (HY000) at line 1: Check constraint 'ck_shard_slot' is violated.
+PASS partition pruning (p2026 only versus p2025,p2026) and DB-enforced routing
+SCHEDULE next UTC 2026-12-20T17:39:57Z
+SCHEDULE fired UTC 2026-12-20T17:39:57Z
+Backup completed: /tmp/souqhub-db-lab.c7vGxOHa/scheduled-backups/souqhub_advanced_test-20261220T173957Z.sql.gz
+SCHEDULE success UTC 2026-12-20T17:39:57Z
+/tmp/souqhub-db-lab.c7vGxOHa/scheduled-backups/souqhub_advanced_test-20261220T173957Z.sql.gz: OK
+-- CHANGE REPLICATION SOURCE TO SOURCE_LOG_FILE='lab-bin.000001', SOURCE_LOG_POS=7155657;
+PASS scheduled real backup, compressed archive and SHA-256 verified
+PASS PITR: backup stock 100, legitimate change 105, mistaken source stock 0, restored stock 105
+Backup coordinate lab-bin.000001:7155657; recovery stop lab-bin.000001:7156298; dump bytes 11793258; recovery elapsed 1 seconds
+PASS fenced primary, promoted replica accepts writes; elapsed 12 seconds
+PASS marketplace API reads promoted replica; stock=106
+PASS complete advanced database lab
+
+--- Full synthetic DB summary plan ---
+summary_groups	exact_order_count
+1000	6000003
+EXPLAIN
+-> Sort: order_status_counts.`status`  (actual time=0.966..0.967 rows=5 loops=1)\n    -> Filter: (`sum(order_status_counts.order_count)` > 0)  (actual time=0.914..0.915 rows=5 loops=1)\n        -> Table scan on <temporary>  (actual time=0.847..0.848 rows=5 loops=1)\n            -> Aggregate using temporary table  (actual time=0.846..0.846 rows=5 loops=1)\n                -> Table scan on order_status_counts  (cost=101 rows=1000) (actual time=0.0625..0.199 rows=1000 loops=1)\n
+
+PASS summary reconciliation before and after HTTP and browser checkout: both query outputs empty (zero mismatches).
+
+--- HTTP final retest ---
+{
+  "test": "three real HTTP requests per workload, full synthetic DB",
+  "tenantIsolation": "404",
+  "orderHistory": 3,
+  "results": [
+    {
+      "label": "Store detail",
+      "threshold": 1000,
+      "ms": [
+        7.6,
+        3.7,
+        3.6
+      ],
+      "median": 3.7,
+      "allUnder": true
+    },
+    {
+      "label": "Store product page",
+      "threshold": 1000,
+      "ms": [
+        13.7,
+        6.6,
+        4.9
+      ],
+      "median": 6.6,
+      "allUnder": true
+    },
+    {
+      "label": "Product search",
+      "threshold": 2000,
+      "ms": [
+        144.4,
+        8.2,
+        7.6
+      ],
+      "median": 8.2,
+      "allUnder": true
+    },
+    {
+      "label": "Large merchant sales",
+      "threshold": 2000,
+      "ms": [
+        279.9,
+        112.5,
+        111.5
+      ],
+      "median": 112.5,
+      "allUnder": true
+    },
+    {
+      "label": "Admin dashboard",
+      "threshold": 2000,
+      "ms": [
+        749.5,
+        519.9,
+        514.7
+      ],
+      "median": 519.9,
+      "allUnder": true
+    },
+    {
+      "label": "Checkout",
+      "threshold": 1000,
+      "ms": [
+        74.9,
+        17.4,
+        22.5
+      ],
+      "median": 22.5,
+      "allUnder": true
+    }
+  ]
+}
+
+--- Browser Network final retest ---
+NETWORK store details: 9.6 ms (target 1000)
+NETWORK store products: 29.9 ms (target 1000)
+NETWORK Elasticsearch search: 59.6 ms (target 2000)
+NETWORK checkout: 22.8 ms (target 1000)
+PASS real shopper UI registration, product, cart, address, checkout and order history
+NETWORK merchant sales: 123.0 ms (target 2000)
+PASS merchant dashboard and cross-tenant 404
+NETWORK admin overview: 540.4 ms (target 2000)
+PASS administrator live count and health dashboard; no uncaught JS errors
+{"results": [{"label": "store details", "ms": 9.6, "target": 1000, "passTarget": true}, {"label": "store products", "ms": 29.9, "target": 1000, "passTarget": true}, {"label": "Elasticsearch search", "ms": 59.6, "target": 2000, "passTarget": true}, {"label": "checkout", "ms": 22.8, "target": 1000, "passTarget": true}, {"label": "merchant sales", "ms": 123.0, "target": 2000, "passTarget": true}, {"label": "admin overview", "ms": 540.4, "target": 2000, "passTarget": true}], "allUnder": true}
+
+--- Final full-scale row counts ---
+stores	orders	events	items	summary_total
+200	6000007	44000007	6000007	6000007
+
+--- Current top ten (Performance Schema; 3 executions each) ---
+rank_by_mean	DIGEST	DIGEST_TEXT	executions	mean_ms	total_ms	rows_examined	rows_sent
+1	a2e85136c8c8e652085858a1e47fbe26503314d3d4285952e66303322f4a7ccd	SELECT CAST ( DATE ( `created_at` ) AS CHARACTER ) AS DATE , `currency` , COUNT ( * ) AS `orders` , SUM ( CASE WHEN STATUS IN (...) THEN `total` ELSE ? END ) AS `sales` FROM `orders` WHERE `created_at` >= ? AND `created_at` < ? GROUP BY DATE , `currency` ORDER BY DATE , `currency`	3	425.042	1275.126	720090	90
+2	ca3f5dd2749eb574786a63c78b0ca420db3c33a1123b32a16703c08d8794f900	SELECT CAST ( `p` . `id` AS CHARACTER ) AS `productId` , `p` . `title` , CAST ( SUM ( `i` . `quantity` ) AS CHARACTER ) AS `quantity` FROM `orders` `o` STRAIGHT_JOIN `order_items` `i` ON `i` . `order_id` = `o` . `id` AND `i` . `tenant_id` = `o` . `tenant_id` STRAIGHT_JOIN `products` `p` ON `p` . `id` = `i` . `product_id` AND `p` . `tenant_id` = `o` . `tenant_id` AND `p` . `store_id` = `o` . `store_id` WHERE `o` . `tenant_id` = ? AND `o` . `store_id` = ? AND `o` . `created_at` >= ? AND `o` . `created_at` < DATE_ADD ( ? , INTERVAL ? SQL_TSI_DAY ) AND `o` . `status` IN (...) GROUP BY `p` . `id` , `p` . `title` ORDER BY SUM ( `i` . `quantity` ) DESC , `p` . `id` ASC LIMIT ?	3	73.517	220.550	103692	12
+3	5a0dc79d88252129f23742c1770d4d20e9554b0dceb1b65a7f0e3860a2474237	SELECT CAST ( DATE ( `created_at` ) AS CHARACTER ) AS DATE , `currency` , CAST ( COUNT ( * ) AS FLOAT8 ) AS `orders` , CAST ( SUM ( CASE WHEN STATUS IN (...) THEN `total` ELSE ? END ) AS CHARACTER ) AS `sales` FROM `orders` WHERE `tenant_id` = ? AND `store_id` = ? AND `created_at` >= ? AND `created_at` < DATE_ADD ( ? , INTERVAL ? SQL_TSI_DAY ) GROUP BY DATE , `currency` ORDER BY DATE , `currency`	3	36.693	110.080	57690	90
+4	caf444e0331186720c26603344d687200f93daa95b9690cea01477dcf09ba8c2	SELECT DISTINCTROW `p` . `category` FROM `products` `p` JOIN `stores` `s` ON `s` . `id` = `p` . `store_id` AND `s` . `tenant_id` = `p` . `tenant_id` WHERE `s` . `status` = ? AND `p` . `is_active` = ? ORDER BY `p` . `category` ASC LIMIT ?	3	2.142	6.425	6603	3
+5	b73955064372b97e77de4e4576110a733d9dc631b1ab37a2ca0392b8502852c5	SELECT `o` . `id` , `o` . `order_number` , `o` . `status` , `o` . `total` , `o` . `currency` , `o` . `item_count` , `o` . `created_at` , `o` . `updated_at` , `s` . `name` FROM `orders` `o` JOIN `stores` `s` ON `s` . `id` = `o` . `store_id` WHERE `o` . `tenant_id` = ? AND `o` . `store_id` = ? ORDER BY `o` . `id` DESC LIMIT ?	3	1.327	3.981	615	63
+6	b7aab581594c0d958fff5a8956e47f6bd2767798ebe42e0dc3faa732e8187c7f	SELECT STATUS , CAST ( SUM ( `order_count` ) AS UNSIGNED ) AS `count` FROM `order_status_counts` GROUP BY STATUS HAVING SUM ( `order_count` ) > ? ORDER BY STATUS	3	0.931	2.792	3015	15
+7	0854052ab76f6505e9a9c1f1b233e230eab2b54ee0190f26c8d6d6de8b675bbc	SELECT CAST ( `p` . `id` AS CHARACTER ) AS `id` , `p` . `title` , `p` . `category` , `p` . `description` , `p` . `image_url` AS `imageUrl` , CAST ( `p` . `price` AS CHARACTER ) AS `price` , `p` . `stock_qty` AS `stockQty` , `s` . `id` AS `storeId` , `s` . `name` AS `storeName` , `s` . `slug` AS `storeSlug` , `s` . `currency` FROM `products` `p` JOIN `stores` `s` ON `s` . `id` = `p` . `store_id` AND `s` . `tenant_id` = `p` . `tenant_id` WHERE `s` . `status` = ? AND `p` . `is_active` = ? AND `s` . `id` = ? ORDER BY `p` . `id` ASC LIMIT ?	3	0.508	1.524	60	30
+8	2284a0a7858bcd95967b73293df3530f0ec3cd65697bc030adc79956969005a3	SELECT CAST ( `p` . `id` AS CHARACTER ) AS `id` , `p` . `title` , `p` . `category` , `p` . `description` , `p` . `image_url` AS `imageUrl` , CAST ( `p` . `price` AS CHARACTER ) AS `price` , `p` . `stock_qty` AS `stockQty` , `s` . `id` AS `storeId` , `s` . `name` AS `storeName` , `s` . `slug` AS `storeSlug` , `s` . `currency` FROM `products` `p` JOIN `stores` `s` ON `s` . `id` = `p` . `store_id` AND `s` . `tenant_id` = `p` . `tenant_id` WHERE `s` . `status` = ? AND `p` . `is_active` = ? AND `p` . `id` = ?	3	0.108	0.325	3	3
+9	32869126bdbae2f3a56289e01130dc4ee96a6dac88c6f9f87690efe35a90fba9	SELECT `s` . `id` , `s` . `name` , `s` . `slug` , `s` . `description` , `s` . `logo_url` AS `logoUrl` , `s` . `contact_email` AS `contactEmail` , `s` . `contact_phone` AS `contactPhone` , `s` . `currency` FROM `stores` `s` WHERE `s` . `status` = ? ORDER BY `s` . `id` ASC LIMIT ?	3	0.099	0.296	75	75
+10	6786943243cc1e220fa4817be892977969c5829f4016fb6bdb3e0e21f8448263	SELECT `s` . `id` , `s` . `name` , `s` . `slug` , `s` . `description` , `s` . `logo_url` AS `logoUrl` , `s` . `contact_email` AS `contactEmail` , `s` . `contact_phone` AS `contactPhone` , `s` . `currency` FROM `stores` `s` WHERE `s` . `status` = ? AND `s` . `id` = ?	3	0.049	0.146	3	3
+
+--- Final EXPLAIN ANALYZE (all 10) ---
+EXPLAIN
+-> Sort: order_status_counts.`status`  (actual time=0.676..0.676 rows=5 loops=1)
+    -> Filter: (`sum(order_status_counts.order_count)` > 0)  (actual time=0.66..0.661 rows=5 loops=1)
+        -> Table scan on <temporary>  (actual time=0.653..0.653 rows=5 loops=1)
+            -> Aggregate using temporary table  (actual time=0.652..0.652 rows=5 loops=1)
+                -> Table scan on order_status_counts  (cost=101 rows=1000) (actual time=0.0516..0.143 rows=1000 loops=1)
+
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=363..363 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=363..363 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=363..363 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_created_at over ('2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < TIMESTAMP'2026-07-01 00:00:00'))  (cost=479179 rows=448046) (actual time=0.288..243 rows=240000 loops=1)
+
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=32..32 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=31.9..31.9 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=31.9..31.9 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_tenant_store_date over (tenant_id = 1 AND store_id = 1 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.store_id = 1) and (orders.tenant_id = 1) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=40588 rows=37950) (actual time=0.308..23.3 rows=19200 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=52.2..52.2 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=52.2..52.2 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=52.2..52.2 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=52.2..52.2 rows=4 loops=1)
+                -> Nested loop inner join  (cost=74288 rows=151) (actual time=0.384..47.7 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=73229 rows=3028) (actual time=0.378..43.7 rows=7680 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=40588 rows=30276) (actual time=0.359..24.9 rows=7680 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 1 AND store_id = 1 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=40588 rows=37950) (actual time=0.357..23 rows=19200 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=0.978 rows=0.1) (actual time=0.00206..0.00231 rows=1 loops=7680)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.978 rows=1) (actual time=0.00194..0.00213 rows=1 loops=7680)
+                    -> Filter: ((p.store_id = 1) and (p.tenant_id = 1))  (cost=0.25 rows=0.05) (actual time=303e-6..383e-6 rows=1 loops=7680)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.25 rows=1) (actual time=171e-6..198e-6 rows=1 loops=7680)
+
+EXPLAIN
+-> Limit: 21 row(s)  (cost=0.233 rows=2.25) (actual time=0.0241..0.101 rows=21 loops=1)
+    -> Filter: ((o.store_id = 1) and (o.tenant_id = 1))  (cost=0.233 rows=2.25) (actual time=0.0236..0.0993 rows=21 loops=1)
+        -> Index scan on o using PRIMARY (reverse)  (cost=0.233 rows=130) (actual time=0.0182..0.0862 rows=205 loops=1)
+
+EXPLAIN
+-> Limit: 25 row(s)  (cost=2.51 rows=10) (actual time=0.0405..0.0416 rows=10 loops=1)
+    -> Sort: p.id, limit input to 25 row(s) per chunk  (cost=2.51 rows=10) (actual time=0.0401..0.0407 rows=10 loops=1)
+        -> Filter: ((p.tenant_id = '1') and (p.is_active = 1))  (cost=2.51 rows=10) (actual time=0.00839..0.0325 rows=10 loops=1)
+            -> Index lookup on p using uq_products_store_sku (store_id=1)  (cost=2.51 rows=10) (actual time=0.00676..0.0297 rows=10 loops=1)
+
+EXPLAIN
+-> Limit: 25 row(s)  (actual time=2.11..2.11 rows=1 loops=1)
+    -> Sort: p.category, limit input to 25 row(s) per chunk  (actual time=2.11..2.11 rows=1 loops=1)
+        -> Table scan on <temporary>  (cost=196..198 rows=5) (actual time=2.09..2.09 rows=1 loops=1)
+            -> Temporary table with deduplication  (cost=196..196 rows=5) (actual time=2.09..2.09 rows=1 loops=1)
+                -> Nested loop inner join  (cost=195 rows=5) (actual time=0.024..1.83 rows=2000 loops=1)
+                    -> Filter: (s.`status` = 'APPROVED')  (cost=20.2 rows=50) (actual time=0.0131..0.0673 rows=200 loops=1)
+                        -> Table scan on s  (cost=20.2 rows=200) (actual time=0.0123..0.0434 rows=200 loops=1)
+                    -> Filter: ((p.tenant_id = s.tenant_id) and (p.is_active = 1))  (cost=2.5 rows=0.1) (actual time=0.00374..0.00821 rows=10 loops=200)
+                        -> Index lookup on p using uq_products_store_sku (store_id=s.id)  (cost=2.5 rows=10) (actual time=0.00359..0.00735 rows=10 loops=200)
+
+EXPLAIN
+-> Limit: 25 row(s)  (cost=1.98 rows=6.25) (actual time=0.00725..0.0218 rows=25 loops=1)
+    -> Filter: (s.`status` = 'APPROVED')  (cost=1.98 rows=6.25) (actual time=0.00697..0.0204 rows=25 loops=1)
+        -> Index scan on s using PRIMARY  (cost=1.98 rows=25) (actual time=0.00614..0.0167 rows=25 loops=1)
+
+EXPLAIN
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=141e-6..171e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=110e-6..140e-6 rows=1 loops=1)
+
+
+--- Actual full-scale scheduled backup (local lab paths abbreviated) ---
+stores	orders	events	items	summary_total
+200	6000007	44000007	6000007	6000007
+PASS final ten digests and EXPLAIN ANALYZE plans
+SCHEDULE next UTC 2026-12-20T17:45:52Z
+SCHEDULE fired UTC 2026-12-20T17:45:52Z
+Backup completed: <isolated-backup-dir>/souqhub_benchmark_test_scale50-20261220T174552Z.sql.gz
+SCHEDULE success UTC 2026-12-20T17:47:21Z
+<isolated-backup-dir>/souqhub_benchmark_test_scale50-20261220T174552Z.sql.gz: OK
+PASS full-size scheduled dump gzip bytes 419547938, elapsed seconds including next trigger and checksum 97

@@ -3,6 +3,7 @@ import { redis } from "../auth/session";
 import { CartError } from "../cart/model";
 import { clearPurchasedCart, customerCartKey, deserializeCart } from "../cart/store";
 import { prisma } from "../db/prisma";
+import { retryTransaction } from "../db/retryTransaction";
 import { Prisma } from "../generated/prisma/client";
 import type { orders_status } from "../generated/prisma/enums";
 import { merchantNextStatus, quoteCart, type PurchasableProduct } from "./rules";
@@ -74,7 +75,7 @@ export async function getOrder(owner: OrderOwner, orderId: bigint) {
 }
 
 export async function checkout(userId: number, input: Checkout) {
-  const order = await prisma.$transaction(async (tx) => {
+  const order = await retryTransaction(() => prisma.$transaction(async (tx) => {
     // Serialize retries from the same account before checking the unique revision.
     const [user] = await tx.$queryRaw<{ name: string; email: string }[]>`
       SELECT name, email FROM users WHERE id = ${userId} AND role = 'CUSTOMER' AND status = 'ACTIVE' FOR UPDATE`;
@@ -151,8 +152,15 @@ export async function checkout(userId: number, input: Checkout) {
       });
       if (!result.count) throw new CartError(409, "QUANTITY_UNAVAILABLE", "A product is no longer available.");
     }
+    // The marketplace event commits atomically with the order and stock. An idempotent
+    // checkout retry returns above, so it cannot add a duplicate placement event.
+    await tx.events.create({ data: {
+      tenant_id: tenantId, store_id: cart.storeId, customer_id: customer.id,
+      session_id: input.revision.replaceAll("-", ""), event_type: "order_placed",
+      order_id: id, device: "app", country_code: address.country_code, occurred_at: now,
+    } });
     return { id, created: true };
-  });
+  }));
 
   try {
     await clearPurchasedCart(userId, input.revision);
@@ -163,7 +171,7 @@ export async function checkout(userId: number, input: Checkout) {
 }
 
 export async function transitionOrder(owner: OrderOwner, id: bigint, target: orders_status) {
-  return prisma.$transaction(async (tx) => {
+  return retryTransaction(() => prisma.$transaction(async (tx) => {
     const order = await tx.orders.findFirst({
       where: { id, ...ownership(owner) }, select: { status: true, store_id: true, tenant_id: true, checkout_details: { select: { order_id: true } } },
     });
@@ -192,7 +200,7 @@ export async function transitionOrder(owner: OrderOwner, id: bigint, target: ord
       });
       if (!restored.count) throw new CartError(409, "RESTOCK_FAILED", "The order could not be cancelled.");
     }
-  });
+  }));
 }
 
 export async function salesReport(owner: Merchant, start: string, end: string) {

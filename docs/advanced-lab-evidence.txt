@@ -1,0 +1,59 @@
+mysql_version	primary_uuid	primary_gtids
+8.4.9	c20ec006-fc98-11f1-8107-1060ae4b6d3f	c20ec006-fc98-11f1-8107-1060ae4b6d3f:1-32
+source_events
+100000
+replica_uuid	replica_gtids	read_only
+c3d9d092-fc98-11f1-9d22-4a498ce3d067	c20ec006-fc98-11f1-8107-1060ae4b6d3f:1-32	1
+replica_events
+100000
+           Replica_IO_Running: Yes
+          Replica_SQL_Running: Yes
+        Seconds_Behind_Source: 0
+                  Source_UUID: c20ec006-fc98-11f1-8107-1060ae4b6d3f
+           Retrieved_Gtid_Set: c20ec006-fc98-11f1-8107-1060ae4b6d3f:1-32
+            Executed_Gtid_Set: c20ec006-fc98-11f1-8107-1060ae4b6d3f:1-32
+                Auto_Position: 1
+ERROR 1290 (HY000) at line 1: The MySQL server is running with the --super-read-only option so it cannot execute this statement
+PASS GTID replication of course schema and 100,000 real event rows; replica rejects writes
+PASS reproduced real deadlock, victim error ER_LOCK_DEADLOCK 1213
+PASS two concurrent workers committed with ascending lock order and bounded deadlock retry
+✔ real InnoDB deadlock and consistent lock order (44.441047ms)
+PASS distinct MySQL server UUIDs c59bc104-fc98-11f1-a865-a5b392c1100c c77d61f0-fc98-11f1-8b76-1e959015b54d
+PASS snapshot replay: 100,000 facts, 50,000 per shard; no duplicates
+PASS tenant routing: merchant 1 → shard 1, merchant 2 → shard 0; cross-tenant API 404, merchant admin API 403
+PASS cross-shard platform total 100000 period January 62192
+✔ physical event shards, tenant-only API, cross-shard admin report, idempotent snapshot (3431.978244ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3589.332041
+uuid	shard_slot	facts
+c59bc104-fc98-11f1-a865-a5b392c1100c	0	50000
+PARTITION_NAME	TABLE_ROWS
+p_before_2025	0
+p2025	18904
+p2026	31096
+p_future	0
+uuid	shard_slot	facts
+c77d61f0-fc98-11f1-8b76-1e959015b54d	1	50000
+PARTITION_NAME	TABLE_ROWS
+p_before_2025	0
+p2025	18904
+p2026	31096
+p_future	0
+Narrow query plan:
+1	SIMPLE	event_facts	p2026	range	ix_tenant_store_time,ix_event_time	ix_tenant_store_time	15	NULL	15548	100.00	Using where; Using index
+Cross-partition query plan:
+1	SIMPLE	event_facts	p2025,p2026	range	ix_tenant_store_time,ix_event_time	ix_tenant_store_time	15	NULL	25000	100.00	Using where; Using index
+ERROR 3819 (HY000) at line 1: Check constraint 'ck_shard_slot' is violated.
+PASS partition pruning (p2026 only versus p2025,p2026) and DB-enforced routing
+-- CHANGE REPLICATION SOURCE TO SOURCE_LOG_FILE='lab-bin.000001', SOURCE_LOG_POS=7153302;
+PASS PITR: backup stock 100, legitimate change 105, mistaken source stock 0, restored stock 105
+Backup coordinate lab-bin.000001:7153302; recovery stop lab-bin.000001:7153943; dump bytes 11788433; recovery elapsed 2 seconds
+PASS fenced primary, promoted replica accepts writes; elapsed 9 seconds
+PASS marketplace API reads promoted replica; stock=106
+PASS complete advanced database lab

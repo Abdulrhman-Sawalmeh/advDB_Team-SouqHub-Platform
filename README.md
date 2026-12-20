@@ -55,6 +55,7 @@ Prerequisite: Node.js 22.12 or newer (`node --version`).
    - `create_checkout_order_details.sql` (required for Stage 3)
    - `create_admin_panel.sql` (required for Stage 4)
    - `add_final_review_fields.sql` (required for final review fixes; invalidates old sessions)
+   - `create_order_status_counts.sql` (pause order writers, backfill and install triggers before restarting; see final release guide)
 
 3. From the repository root, install the locked dependencies and create your local configuration.
 
@@ -149,3 +150,17 @@ Stage 4 had to change some files written by other team members. Each change and 
 ## Final review fixes
 
 See [Final review setup and checks](docs/final-review.md). Apply the new additive migration before running the new code. The OpenAPI specification and local Swagger UI are at `http://localhost:4000/api/openapi.json` and `http://localhost:4000/api/docs`.
+
+## Final submission and advanced database evidence
+
+- [Final requirements and evidence checklist](docs/final-submission-checklist.md)
+- [Full schema installation and ERD](docs/schema-erd.md)
+- [Advanced database lab: partitioning, sharding, GTID replication, failover, concurrency and PITR](docs/advanced-database.md)
+- [Real advanced lab outputs](docs/advanced-lab-evidence.txt)
+- [Full-scale synthetic benchmark and regression checks](docs/final-review-verification.md)
+
+The advanced lab is optional and isolated from the normal marketplace configuration.
+
+- [Final release and video demonstration guide](docs/final-release.md)
+- [Final measured API and browser Network performance](docs/course-scale-performance.md)
+- [Team contributions](docs/contributions.md)

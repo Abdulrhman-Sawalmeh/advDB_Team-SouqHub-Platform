@@ -1,0 +1,38 @@
+# Disposable teaching lab; never use these services for production.
+# Starts a primary, an asynchronous replica, two tenant analytics shards,
+# an independent PITR restore server, and Redis for isolated API tests.
+x-db: &db
+  image: mysql:8.4
+  environment:
+    MYSQL_ROOT_PASSWORD: ${LAB_ROOT_PASSWORD:?Set a fresh temporary LAB_ROOT_PASSWORD}
+    MYSQL_ROOT_HOST: "%"
+  healthcheck:
+    test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql --protocol=TCP -h127.0.0.1 -uroot -e 'SELECT 1' >/dev/null"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 30s
+services:
+  primary:
+    <<: *db
+    command: ["--server-id=101", "--log-bin=lab-bin", "--gtid-mode=ON", "--enforce-gtid-consistency=ON", "--innodb-buffer-pool-size=128M", "--innodb-redo-log-capacity=128M"]
+    ports: ["127.0.0.1:13410:3306"]
+  replica:
+    <<: *db
+    command: ["--server-id=102", "--log-bin=lab-bin", "--gtid-mode=ON", "--enforce-gtid-consistency=ON", "--log-replica-updates=ON", "--innodb-buffer-pool-size=128M", "--innodb-redo-log-capacity=128M"]
+    ports: ["127.0.0.1:13411:3306"]
+  shard0:
+    <<: *db
+    command: ["--server-id=103", "--innodb-buffer-pool-size=128M", "--innodb-redo-log-capacity=128M"]
+    ports: ["127.0.0.1:13412:3306"]
+  shard1:
+    <<: *db
+    command: ["--server-id=104", "--innodb-buffer-pool-size=128M", "--innodb-redo-log-capacity=128M"]
+    ports: ["127.0.0.1:13413:3306"]
+  restore:
+    <<: *db
+    command: ["--server-id=105", "--innodb-buffer-pool-size=128M", "--innodb-redo-log-capacity=128M"]
+    ports: ["127.0.0.1:13414:3306"]
+  redis:
+    image: redis:7.4
+    ports: ["127.0.0.1:16410:6379"]
