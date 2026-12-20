@@ -12,6 +12,7 @@ type Probe = { status: "ok" | "unavailable"; version?: string };
 
 type Overview = {
   generatedAt: string;
+  alerts?: { code: string; severity: "critical" | "warning" }[];
   users: { role: UserRole; status: UserStatus; count: number }[];
   stores: { status: StoreStatus; count: number }[];
   orders: {
@@ -41,6 +42,16 @@ const actionLabels: Record<string, string> = {
   "store.approve": "اعتماد متجر", "store.reject": "رفض متجر", "store.suspend": "إيقاف متجر",
   "store.reinstate": "إعادة تفعيل متجر", "user.suspend": "إيقاف مستخدم", "user.reactivate": "إعادة تفعيل مستخدم",
   "category.create": "إضافة تصنيف", "category.update": "تعديل تصنيف", "category.delete": "حذف تصنيف",
+};
+
+const alertLabels: Record<string, string> = {
+  DATABASE_DOWN: "قاعدة البيانات غير متاحة",
+  REDIS_DOWN: "Redis غير متاح",
+  SEARCH_DOWN: "محرك البحث غير متاح",
+  SEARCH_SYNC_STALE: "تأخرت مزامنة البحث لأكثر من دقيقة",
+  LOG_SHIPPING_DISABLED: "إرسال السجلات متوقف",
+  LOG_SHIPPING_ERROR: "تعذّر إرسال بعض السجلات",
+  LOGS_LOST: "تم فقد أو رفض بعض السجلات",
 };
 
 const number = new Intl.NumberFormat("ar");
@@ -148,6 +159,14 @@ export default function AdminOverviewPage() {
               </span>
             </li>
           </ul>
+          {!!overview.alerts?.length && (
+            <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-slate-900" role="alert">
+              <h3 className="font-semibold">تنبيهات التشغيل</h3>
+              <ul className="mt-2 grid gap-2">
+                {overview.alerts.map(alert => <li key={alert.code} className={alert.severity === "critical" ? "font-semibold text-red-800" : "text-amber-900"}>{alertLabels[alert.code] ?? alert.code}</li>)}
+              </ul>
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="orders" className={cardStyle}>

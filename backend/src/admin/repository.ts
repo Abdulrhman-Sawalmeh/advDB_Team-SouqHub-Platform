@@ -1,3 +1,4 @@
+import { operationsAlerts } from "./alerts";
 import { redis } from "../auth/session";
 import { db } from "../db/pool";
 import { prisma } from "../db/prisma";
@@ -177,8 +178,14 @@ export async function overview(days = 30) {
       check(() => elasticHealth()),
     ]);
 
+  const health = {
+    database, redis: cache, elasticsearch: search,
+    searchSync: { pending: Number(queue[0]?.pending ?? 0), oldestChange: queue[0]?.oldest ?? null },
+    logShipping: logShippingStatus(),
+  };
   return {
     generatedAt: new Date().toISOString(),
+    alerts: operationsAlerts(health),
     users: usersByRole.map((row) => ({ role: row.role, status: row.status, count: row._count._all })),
     stores: storesByStatus.map((row) => ({ status: row.status, count: row._count._all })),
     orders: {
@@ -186,13 +193,7 @@ export async function overview(days = 30) {
       days: daily,
     },
     products: { total: Number(products[0]?.total ?? 0), visible: Number(products[0]?.visible ?? 0) },
-    health: {
-      database,
-      redis: cache,
-      elasticsearch: search,
-      searchSync: { pending: Number(queue[0]?.pending ?? 0), oldestChange: queue[0]?.oldest ?? null },
-      logShipping: logShippingStatus(),
-    },
+    health,
     recentActions: recentActions.map((entry) => ({
       id: entry.id.toString(),
       action: entry.action,

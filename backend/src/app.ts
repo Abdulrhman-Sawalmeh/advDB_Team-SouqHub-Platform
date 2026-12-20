@@ -5,6 +5,7 @@ import { logEvent } from "./observability/logger";
 import { requestLogger } from "./observability/requestLogger";
 import { apiDocsRouter } from "./routes/apiDocs";
 import { adminRouter } from "./routes/admin";
+import { eventAnalyticsRouter } from "./routes/eventAnalytics";
 import { authRouter } from "./routes/auth";
 import { cartRouter } from "./routes/cart";
 import { categoriesRouter } from "./routes/categories";
@@ -45,6 +46,7 @@ export function createApp() {
   });
 
   app.use("/api", apiDocsRouter);
+  app.use("/api", eventAnalyticsRouter);
   app.use("/api/cart", cartRouter);
   app.use("/api/orders", customerOrdersRouter);
   app.use("/api/merchant/stores", merchantOrdersRouter);

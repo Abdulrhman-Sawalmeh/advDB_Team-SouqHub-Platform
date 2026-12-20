@@ -2820,6 +2820,195 @@
           }
         ]
       }
+    },
+    "/api/admin/event-analytics": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read tenant-sharded marketplace events (snapshot)",
+        "description": "Optional independent MySQL analytics servers. Counts are strings. A merchant is restricted to their own store; administrators aggregate both shards. Missing or unavailable required shards return 503, not a partial total.",
+        "operationId": "get_platform_event_analytics",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Snapshot event counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "const": "snapshot"
+                    },
+                    "total": {
+                      "type": "string"
+                    },
+                    "queriedShards": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range or store ID"
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Wrong role"
+          },
+          "404": {
+            "description": "Store not found"
+          },
+          "503": {
+            "description": "Analytics unavailable"
+          }
+        }
+      }
+    },
+    "/api/merchant/stores/{storeId}/event-analytics": {
+      "get": {
+        "tags": [
+          "Merchant"
+        ],
+        "summary": "Read tenant-sharded marketplace events (snapshot)",
+        "description": "Optional independent MySQL analytics servers. Counts are strings. A merchant is restricted to their own store; administrators aggregate both shards. Missing or unavailable required shards return 503, not a partial total.",
+        "operationId": "get_merchant_event_analytics",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Snapshot event counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "const": "snapshot"
+                    },
+                    "total": {
+                      "type": "string"
+                    },
+                    "queriedShards": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range or store ID"
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Wrong role"
+          },
+          "404": {
+            "description": "Store not found"
+          },
+          "503": {
+            "description": "Analytics unavailable"
+          }
+        }
+      }
     }
   }
 }

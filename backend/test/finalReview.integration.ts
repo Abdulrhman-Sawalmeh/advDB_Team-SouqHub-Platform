@@ -136,6 +136,7 @@ test("final review: account lifecycle, merchant metadata, serialized cart edits 
     assert.equal(report.totals[0].sales, "25.00");
     assert.equal(report.topProducts.length, 2);
     assert.ok(report.topProducts.every((item: { quantity: string }) => item.quantity === "1"));
+    assert.equal(await prisma.events.count({ where: { order_id: BigInt(paid.orderId), event_type: "order_placed" } }), 1);
     console.log("PASS auto-login, cart/checkout race, purchased revision recovery and sales totals");
 
     await idle.req("POST", "/api/auth/login", 200, { email: customerEmail, password });
