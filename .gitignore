@@ -6,3 +6,4 @@ dist/
 !.env.example
 !.env.test.example
 /backend/src/generated/prisma/
+/local/

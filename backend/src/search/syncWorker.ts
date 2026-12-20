@@ -1,6 +1,7 @@
 import type { RowDataPacket } from "mysql2";
 import { db } from "../db/pool";
 import { getPublicProductsByIds } from "../catalog/repository";
+import { invalidateCandidateCache } from "./cache";
 import { elastic, productAlias } from "./client";
 import { buildSyncBulk, bulkSucceeded, processMarker, type BulkItem } from "./syncModel";
 import { withSearchLock } from "./lock";
@@ -18,6 +19,7 @@ async function syncIds(ids: string[]) {
   const body = buildSyncBulk(ids, products);
   const response = await elastic<{ items: BulkItem[] }>("/" + productAlias + "/_bulk?require_alias=true&refresh=wait_for", "POST", body);
   if (!bulkSucceeded(response.items, ids.length)) throw new Error("Search sync bulk operation failed.");
+  await invalidateCandidateCache();
 }
 
 // Store status/name/currency changes can affect every product in that store.

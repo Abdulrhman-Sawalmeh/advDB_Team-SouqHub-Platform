@@ -1,0 +1,566 @@
+SouqHub course-scale synthetic MySQL 8.4.9 benchmark — 2026-12-18
+stores
+200
+orders
+6000000
+events
+44000000
+order_items
+6000000
+large_merchant_orders
+4800000
+Table	Op	Msg_type	Msg_text
+souqhub_benchmark_test_scale50.orders	analyze	status	OK
+souqhub_benchmark_test_scale50.order_items	analyze	status	OK
+souqhub_benchmark_test_scale50.products	analyze	status	OK
+souqhub_benchmark_test_scale50.events	analyze	status	OK
+
+--- scale50-before-1.log ---
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=1517..1517 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=1517..1517 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=1517..1517 rows=30 loops=1)
+            -> Filter: ((orders.tenant_id = 1) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=115916 rows=11476) (actual time=123..1500 rows=19200 loops=1)
+                -> Index lookup on orders using fk_orders_store (store_id=1)  (cost=115916 rows=1.03e+6) (actual time=3.69..1460 rows=480000 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=14561..14561 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=14561..14561 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=14561..14561 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=14561..14561 rows=4 loops=1)
+                -> Nested loop inner join  (cost=4249 rows=18.2) (actual time=293..14552 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=4015 rows=364) (actual time=12.3..6589 rows=480000 loops=1)
+                        -> Filter: (p.tenant_id = 1)  (cost=9.52 rows=1) (actual time=1.73..3.07 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=1)  (cost=9.52 rows=10) (actual time=1.73..3.06 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=3678 rows=364) (actual time=6.44..655 rows=48000 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=3678 rows=3642) (actual time=6.44..652 rows=48000 loops=10)
+                    -> Filter: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.542 rows=0.05) (actual time=0.0165..0.0165 rows=0.016 loops=480000)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.542 rows=1) (actual time=0.0162..0.0162 rows=1 loops=480000)
+
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=135..135 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=134..135 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=134..134 rows=30 loops=1)
+            -> Filter: ((orders.tenant_id = 11) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=2928 rows=70.2) (actual time=26.4..134 rows=252 loops=1)
+                -> Index lookup on orders using fk_orders_store (store_id=11)  (cost=2928 rows=6316) (actual time=7.9..134 rows=6316 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=68.6..68.6 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=68.6..68.6 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=68.5..68.5 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=68.5..68.5 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1671 rows=18.2) (actual time=10.9..68.3 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=1470 rows=364) (actual time=10.6..49 rows=6316 loops=1)
+                        -> Filter: (p.tenant_id = 11)  (cost=9.52 rows=1) (actual time=0.986..1.7 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=11)  (cost=9.52 rows=10) (actual time=0.986..1.69 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=1133 rows=364) (actual time=2.95..4.69 rows=632 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=1133 rows=3642) (actual time=2.94..4.64 rows=632 loops=10)
+                    -> Filter: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.452 rows=0.05) (actual time=0.00296..0.00296 rows=0.0158 loops=6316)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.452 rows=1) (actual time=0.00271..0.00275 rows=1 loops=6316)
+
+EXPLAIN
+-> Sort: `day`, orders.currency  (actual time=4989..4989 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=4989..4989 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=4989..4989 rows=30 loops=1)
+            -> Filter: ((orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < TIMESTAMP'2026-07-01 00:00:00'))  (cost=599057 rows=646225) (actual time=327..4867 rows=240000 loops=1)
+                -> Table scan on orders  (cost=599057 rows=5.82e+6) (actual time=0.0466..4475 rows=6e+6 loops=1)
+
+EXPLAIN
+-> Table scan on <temporary>  (actual time=3557..3557 rows=5 loops=1)
+    -> Aggregate using temporary table  (actual time=3557..3557 rows=5 loops=1)
+        -> Table scan on orders  (cost=591289 rows=5.82e+6) (actual time=0.102..1178 rows=6e+6 loops=1)
+
+
+--- scale50-before-2.log ---
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=939..939 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=939..939 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=939..939 rows=30 loops=1)
+            -> Filter: ((orders.tenant_id = 1) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=29858 rows=11476) (actual time=60.6..923 rows=19200 loops=1)
+                -> Index lookup on orders using fk_orders_store (store_id=1)  (cost=29858 rows=1.03e+6) (actual time=0.47..877 rows=480000 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=2909..2909 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=2909..2909 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=2909..2909 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=2909..2909 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1654 rows=18.2) (actual time=72.2..2901 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=1526 rows=364) (actual time=11..1875 rows=480000 loops=1)
+                        -> Filter: (p.tenant_id = 1)  (cost=3.75 rows=1) (actual time=0.0384..0.417 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=1)  (cost=3.75 rows=10) (actual time=0.0375..0.41 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=1195 rows=364) (actual time=2.73..184 rows=48000 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=1195 rows=3642) (actual time=2.73..180 rows=48000 loops=10)
+                    -> Filter: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.25 rows=0.05) (actual time=0.00203..0.00203 rows=0.016 loops=480000)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.25 rows=1) (actual time=0.00173..0.00176 rows=1 loops=480000)
+
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=21.5..21.5 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=21.5..21.5 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=21.4..21.4 rows=30 loops=1)
+            -> Filter: ((orders.tenant_id = 11) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=1586 rows=70.2) (actual time=2.39..21.2 rows=252 loops=1)
+                -> Index lookup on orders using fk_orders_store (store_id=11)  (cost=1586 rows=6316) (actual time=0.619..20.8 rows=6316 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=41.9..41.9 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=41.9..41.9 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=41.8..41.8 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=41.8..41.8 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1406 rows=18.2) (actual time=1.79..41.7 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=1278 rows=364) (actual time=1.17..20.1 rows=6316 loops=1)
+                        -> Filter: (p.tenant_id = 11)  (cost=3.18 rows=1) (actual time=0.0299..0.253 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=11)  (cost=3.18 rows=10) (actual time=0.0292..0.249 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=947 rows=364) (actual time=0.951..1.95 rows=632 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=947 rows=3642) (actual time=0.95..1.86 rows=632 loops=10)
+                    -> Filter: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.25 rows=0.05) (actual time=0.00333..0.00333 rows=0.0158 loops=6316)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.25 rows=1) (actual time=0.00304..0.00306 rows=1 loops=6316)
+
+EXPLAIN
+-> Sort: `day`, orders.currency  (actual time=1881..1881 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=1881..1881 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=1881..1881 rows=30 loops=1)
+            -> Filter: ((orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < TIMESTAMP'2026-07-01 00:00:00'))  (cost=591289 rows=646225) (actual time=152..1775 rows=240000 loops=1)
+                -> Table scan on orders  (cost=591289 rows=5.82e+6) (actual time=0.0493..1424 rows=6e+6 loops=1)
+
+EXPLAIN
+-> Table scan on <temporary>  (actual time=3741..3741 rows=5 loops=1)
+    -> Aggregate using temporary table  (actual time=3741..3741 rows=5 loops=1)
+        -> Table scan on orders  (cost=591289 rows=5.82e+6) (actual time=0.115..1237 rows=6e+6 loops=1)
+
+
+--- scale50-before-3.log ---
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=754..754 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=754..754 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=754..754 rows=30 loops=1)
+            -> Filter: ((orders.tenant_id = 1) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=29858 rows=11476) (actual time=66..739 rows=19200 loops=1)
+                -> Index lookup on orders using fk_orders_store (store_id=1)  (cost=29858 rows=1.03e+6) (actual time=0.795..696 rows=480000 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=1592..1592 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=1592..1592 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=1592..1592 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=1592..1592 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1406 rows=18.2) (actual time=13..1584 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=1278 rows=364) (actual time=0.422..691 rows=480000 loops=1)
+                        -> Filter: (p.tenant_id = 1)  (cost=3.18 rows=1) (actual time=0.0315..0.0843 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=1)  (cost=3.18 rows=10) (actual time=0.0308..0.0767 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=947 rows=364) (actual time=0.423..66.3 rows=48000 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=947 rows=3642) (actual time=0.422..63.3 rows=48000 loops=10)
+                    -> Filter: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.25 rows=0.05) (actual time=0.00176..0.00177 rows=0.016 loops=480000)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.25 rows=1) (actual time=0.0015..0.00153 rows=1 loops=480000)
+
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=14.3..14.3 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=14.3..14.3 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=14.3..14.3 rows=30 loops=1)
+            -> Filter: ((orders.tenant_id = 11) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=1586 rows=70.2) (actual time=1.71..14.1 rows=252 loops=1)
+                -> Index lookup on orders using fk_orders_store (store_id=11)  (cost=1586 rows=6316) (actual time=0.596..13.7 rows=6316 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=40.1..40.1 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=40.1..40.1 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=40..40 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=40..40 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1406 rows=18.2) (actual time=0.972..39.9 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=1278 rows=364) (actual time=0.814..19.7 rows=6316 loops=1)
+                        -> Filter: (p.tenant_id = 11)  (cost=3.18 rows=1) (actual time=0.0275..0.0636 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=11)  (cost=3.18 rows=10) (actual time=0.0271..0.0589 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=947 rows=364) (actual time=0.968..1.92 rows=632 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=947 rows=3642) (actual time=0.967..1.76 rows=632 loops=10)
+                    -> Filter: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.25 rows=0.05) (actual time=0.00309..0.00309 rows=0.0158 loops=6316)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.25 rows=1) (actual time=0.00278..0.00281 rows=1 loops=6316)
+
+EXPLAIN
+-> Sort: `day`, orders.currency  (actual time=1728..1728 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=1728..1728 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=1728..1728 rows=30 loops=1)
+            -> Filter: ((orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < TIMESTAMP'2026-07-01 00:00:00'))  (cost=591289 rows=646225) (actual time=141..1629 rows=240000 loops=1)
+                -> Table scan on orders  (cost=591289 rows=5.82e+6) (actual time=0.0499..1288 rows=6e+6 loops=1)
+
+EXPLAIN
+-> Table scan on <temporary>  (actual time=3134..3134 rows=5 loops=1)
+    -> Aggregate using temporary table  (actual time=3134..3134 rows=5 loops=1)
+        -> Table scan on orders  (cost=591289 rows=5.82e+6) (actual time=0.0998..1038 rows=6e+6 loops=1)
+
+
+--- scale50-after-1.log ---
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=54.8..54.8 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=54.8..54.8 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=54.8..54.8 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_tenant_store_date over (tenant_id = 1 AND store_id = 1 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.store_id = 1) and (orders.tenant_id = 1) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=17080 rows=37950) (actual time=0.44..39 rows=19200 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=8690..8690 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=8690..8690 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=8690..8690 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=8690..8690 rows=4 loops=1)
+                -> Nested loop inner join  (cost=2536 rows=18.2) (actual time=171..8682 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=2408 rows=364) (actual time=16.1..6034 rows=480000 loops=1)
+                        -> Filter: (p.tenant_id = 1)  (cost=3.18 rows=1) (actual time=0.028..0.994 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=1)  (cost=3.18 rows=10) (actual time=0.027..0.987 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=2077 rows=364) (actual time=5.4..600 rows=48000 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=2077 rows=3642) (actual time=5.4..596 rows=48000 loops=10)
+                    -> Filter: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.25 rows=0.05) (actual time=0.00541..0.00541 rows=0.016 loops=480000)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.25 rows=1) (actual time=0.00512..0.00515 rows=1 loops=480000)
+
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=1.22..1.22 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=1.2..1.2 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=1.19..1.19 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.store_id = 11) and (orders.tenant_id = 11) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=0.374..1.03 rows=252 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=16.5..16.5 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=16.5..16.5 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=16.5..16.5 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=16.5..16.5 rows=4 loops=1)
+                -> Nested loop inner join  (cost=212 rows=8.84) (actual time=0.776..16.3 rows=100 loops=1)
+                    -> Inner hash join (no condition)  (cost=117 rows=177) (actual time=0.111..0.923 rows=1000 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=114 rows=211) (actual time=0.0598..0.804 rows=100 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=0.0575..0.756 rows=252 loops=1)
+                        -> Hash
+                            -> Filter: (p.tenant_id = 11)  (cost=3.18 rows=1) (actual time=0.0293..0.0428 rows=10 loops=1)
+                                -> Index lookup on p using uq_products_store_sku (store_id=11)  (cost=3.18 rows=10) (actual time=0.0285..0.0412 rows=10 loops=1)
+                    -> Filter: ((i.product_id = p.id) and (i.tenant_id = 11))  (cost=0.368 rows=0.05) (actual time=0.0151..0.0151 rows=0.1 loops=1000)
+                        -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.368 rows=1) (actual time=0.0147..0.0149 rows=1 loops=1000)
+
+EXPLAIN
+-> Sort: `day`, orders.currency  (actual time=559..559 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=559..559 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=559..559 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_created_at over ('2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < TIMESTAMP'2026-07-01 00:00:00'))  (cost=201877 rows=448046) (actual time=0.31..441 rows=240000 loops=1)
+
+EXPLAIN
+-> Group aggregate: count(0)  (cost=1.2e+6 rows=4) (actual time=336..2133 rows=5 loops=1)
+    -> Covering index scan on orders using ix_orders_status  (cost=606371 rows=5.97e+6) (actual time=0.0644..1527 rows=6e+6 loops=1)
+
+
+--- scale50-after-2.log ---
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=54..54 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=54..54 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=54..54 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_tenant_store_date over (tenant_id = 1 AND store_id = 1 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.store_id = 1) and (orders.tenant_id = 1) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=17473 rows=37950) (actual time=0.682..38.7 rows=19200 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=4398..4398 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=4398..4398 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=4398..4398 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=4398..4398 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1944 rows=18.2) (actual time=31.4..4392 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=1813 rows=364) (actual time=2.59..2193 rows=480000 loops=1)
+                        -> Filter: (p.tenant_id = 1)  (cost=3.75 rows=1) (actual time=0.0295..0.783 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=1)  (cost=3.75 rows=10) (actual time=0.0286..0.775 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=1481 rows=364) (actual time=2.13..216 rows=48000 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=1481 rows=3642) (actual time=2.12..212 rows=48000 loops=10)
+                    -> Filter: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.261 rows=0.05) (actual time=0.00447..0.00447 rows=0.016 loops=480000)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.261 rows=1) (actual time=0.00418..0.00421 rows=1 loops=480000)
+
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=0.916..0.917 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=0.896..0.899 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=0.895..0.895 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.store_id = 11) and (orders.tenant_id = 11) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=0.0981..0.72 rows=252 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=19.1..19.1 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=19.1..19.1 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=19.1..19.1 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=19.1..19.1 rows=4 loops=1)
+                -> Nested loop inner join  (cost=187 rows=8.84) (actual time=0.874..17.6 rows=100 loops=1)
+                    -> Inner hash join (no condition)  (cost=117 rows=177) (actual time=0.115..0.913 rows=1000 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=114 rows=211) (actual time=0.0689..0.794 rows=100 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=0.0666..0.667 rows=252 loops=1)
+                        -> Hash
+                            -> Filter: (p.tenant_id = 11)  (cost=3.18 rows=1) (actual time=0.0249..0.0376 rows=10 loops=1)
+                                -> Index lookup on p using uq_products_store_sku (store_id=11)  (cost=3.18 rows=10) (actual time=0.0243..0.0363 rows=10 loops=1)
+                    -> Filter: ((i.product_id = p.id) and (i.tenant_id = 11))  (cost=0.25 rows=0.05) (actual time=0.0165..0.0165 rows=0.1 loops=1000)
+                        -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.016..0.0163 rows=1 loops=1000)
+
+EXPLAIN
+-> Sort: `day`, orders.currency  (actual time=502..502 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=502..502 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=502..502 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_created_at over ('2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < TIMESTAMP'2026-07-01 00:00:00'))  (cost=201647 rows=448046) (actual time=0.274..389 rows=240000 loops=1)
+
+EXPLAIN
+-> Group aggregate: count(0)  (cost=1.2e+6 rows=4) (actual time=310..2368 rows=5 loops=1)
+    -> Covering index scan on orders using ix_orders_status  (cost=606352 rows=5.97e+6) (actual time=0.065..1757 rows=6e+6 loops=1)
+
+
+--- scale50-after-3.log ---
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=63..63 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=63..63 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=63..63 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_tenant_store_date over (tenant_id = 1 AND store_id = 1 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.store_id = 1) and (orders.tenant_id = 1) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=17080 rows=37950) (actual time=0.553..39.9 rows=19200 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=4363..4363 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=4363..4363 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=4363..4363 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=4363..4363 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1687 rows=18.2) (actual time=18.9..4355 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=1560 rows=364) (actual time=2.19..2057 rows=480000 loops=1)
+                        -> Filter: (p.tenant_id = 1)  (cost=3.18 rows=1) (actual time=1.19..1.73 rows=10 loops=1)
+                            -> Index lookup on p using uq_products_store_sku (store_id=1)  (cost=3.18 rows=10) (actual time=1.19..1.72 rows=10 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=1229 rows=364) (actual time=1.77..202 rows=48000 loops=10)
+                            -> Index lookup on i using fk_items_product (product_id=p.id)  (cost=1229 rows=3642) (actual time=1.77..199 rows=48000 loops=10)
+                    -> Filter: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=0.25 rows=0.05) (actual time=0.00468..0.00468 rows=0.016 loops=480000)
+                        -> Single-row index lookup on o using PRIMARY (id=i.order_id)  (cost=0.25 rows=1) (actual time=0.00436..0.00439 rows=1 loops=480000)
+
+EXPLAIN
+-> Sort: `date`, orders.currency  (actual time=2.86..2.86 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=2.81..2.81 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=2.81..2.81 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.store_id = 11) and (orders.tenant_id = 11) and (orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=2.15..2.67 rows=252 loops=1)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=17.1..17.1 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=17.1..17.1 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=17.1..17.1 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=17..17 rows=4 loops=1)
+                -> Nested loop inner join  (cost=187 rows=8.84) (actual time=2.62..16.9 rows=100 loops=1)
+                    -> Inner hash join (no condition)  (cost=117 rows=177) (actual time=0.0859..0.891 rows=1000 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=114 rows=211) (actual time=0.0423..0.773 rows=100 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=0.0407..0.727 rows=252 loops=1)
+                        -> Hash
+                            -> Filter: (p.tenant_id = 11)  (cost=3.18 rows=1) (actual time=0.0236..0.0362 rows=10 loops=1)
+                                -> Index lookup on p using uq_products_store_sku (store_id=11)  (cost=3.18 rows=10) (actual time=0.0232..0.0351 rows=10 loops=1)
+                    -> Filter: ((i.product_id = p.id) and (i.tenant_id = 11))  (cost=0.25 rows=0.05) (actual time=0.0158..0.0158 rows=0.1 loops=1000)
+                        -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.0154..0.0156 rows=1 loops=1000)
+
+EXPLAIN
+-> Sort: `day`, orders.currency  (actual time=419..419 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=419..419 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=419..419 rows=30 loops=1)
+            -> Index range scan on orders using ix_orders_created_at over ('2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((orders.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (orders.created_at < TIMESTAMP'2026-07-01 00:00:00'))  (cost=201647 rows=448046) (actual time=0.257..328 rows=240000 loops=1)
+
+EXPLAIN
+-> Group aggregate: count(0)  (cost=1.2e+6 rows=4) (actual time=265..2162 rows=5 loops=1)
+    -> Covering index scan on orders using ix_orders_status  (cost=606352 rows=5.97e+6) (actual time=0.0637..1588 rows=6e+6 loops=1)
+
+
+--- scale50-tuned-1.log ---
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=106..106 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=106..106 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=106..106 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=106..106 rows=4 loops=1)
+                -> Nested loop inner join  (cost=29689 rows=159) (actual time=0.458..96.8 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=28210 rows=3179) (actual time=0.448..90.7 rows=7680 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=17081 rows=31787) (actual time=0.421..56.8 rows=7680 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 1 AND store_id = 1 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=17081 rows=37950) (actual time=0.417..52.7 rows=19200 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=0.25 rows=0.1) (actual time=0.00387..0.00427 rows=1 loops=7680)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.00371..0.00403 rows=1 loops=7680)
+                    -> Filter: ((p.store_id = 1) and (p.tenant_id = 1))  (cost=0.365 rows=0.05) (actual time=471e-6..588e-6 rows=1 loops=7680)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.365 rows=1) (actual time=301e-6..332e-6 rows=1 loops=7680)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=3.46..3.46 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=3.46..3.46 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=3.44..3.44 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=3.44..3.44 rows=4 loops=1)
+                -> Nested loop inner join  (cost=197 rows=1.06) (actual time=0.678..3.31 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=188 rows=21.1) (actual time=0.621..3.06 rows=100 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=114 rows=211) (actual time=0.597..1.45 rows=100 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=0.592..1.41 rows=252 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=0.25 rows=0.1) (actual time=0.0151..0.0159 rows=1 loops=100)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.0149..0.0157 rows=1 loops=100)
+                    -> Filter: ((p.store_id = 11) and (p.tenant_id = 11))  (cost=0.366 rows=0.05) (actual time=0.00216..0.00225 rows=1 loops=100)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.366 rows=1) (actual time=0.00142..0.00145 rows=1 loops=100)
+
+
+--- scale50-tuned-2.log ---
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=84.8..84.8 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=84.8..84.8 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=84.8..84.8 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=84.8..84.8 rows=4 loops=1)
+                -> Nested loop inner join  (cost=29689 rows=159) (actual time=1.08..76.3 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=28210 rows=3179) (actual time=1.07..71 rows=7680 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=17081 rows=31787) (actual time=1.05..42.3 rows=7680 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 1 AND store_id = 1 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=17081 rows=37950) (actual time=1.04..39.8 rows=19200 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=0.25 rows=0.1) (actual time=0.00319..0.00359 rows=1 loops=7680)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.00294..0.00328 rows=1 loops=7680)
+                    -> Filter: ((p.store_id = 1) and (p.tenant_id = 1))  (cost=0.365 rows=0.05) (actual time=413e-6..497e-6 rows=1 loops=7680)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.365 rows=1) (actual time=250e-6..281e-6 rows=1 loops=7680)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=1.82..1.82 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=1.82..1.82 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=1.8..1.8 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=1.8..1.8 rows=4 loops=1)
+                -> Nested loop inner join  (cost=197 rows=1.06) (actual time=0.48..1.7 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=188 rows=21.1) (actual time=0.472..1.58 rows=100 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=114 rows=211) (actual time=0.452..1.09 rows=100 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=0.447..1.05 rows=252 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=0.25 rows=0.1) (actual time=0.00444..0.00473 rows=1 loops=100)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.0043..0.00454 rows=1 loops=100)
+                    -> Filter: ((p.store_id = 11) and (p.tenant_id = 11))  (cost=0.366 rows=0.05) (actual time=766e-6..0.00107 rows=1 loops=100)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.366 rows=1) (actual time=610e-6..636e-6 rows=1 loops=100)
+
+
+--- scale50-tuned-3.log ---
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=99.3..99.3 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=99.3..99.3 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=99.2..99.2 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=99.2..99.2 rows=4 loops=1)
+                -> Nested loop inner join  (cost=29689 rows=159) (actual time=0.499..86.4 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=28210 rows=3179) (actual time=0.491..80.1 rows=7680 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=17081 rows=31787) (actual time=0.468..48.7 rows=7680 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 1 AND store_id = 1 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 1) and (o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=17081 rows=37950) (actual time=0.465..46 rows=19200 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=0.25 rows=0.1) (actual time=0.0035..0.00392 rows=1 loops=7680)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.00334..0.00369 rows=1 loops=7680)
+                    -> Filter: ((p.store_id = 1) and (p.tenant_id = 1))  (cost=0.365 rows=0.05) (actual time=573e-6..673e-6 rows=1 loops=7680)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.365 rows=1) (actual time=379e-6..420e-6 rows=1 loops=7680)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=2.41..2.41 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=2.41..2.41 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=2.39..2.39 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=2.39..2.39 rows=4 loops=1)
+                -> Nested loop inner join  (cost=197 rows=1.06) (actual time=0.475..2.19 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=188 rows=21.1) (actual time=0.466..2.07 rows=100 loops=1)
+                        -> Filter: (o.`status` in ('paid','delivered'))  (cost=114 rows=211) (actual time=0.443..1.37 rows=100 loops=1)
+                            -> Index range scan on o using ix_orders_tenant_store_date over (tenant_id = 11 AND store_id = 11 AND '2026-06-01 00:00:00' <= created_at < '2026-07-01 00:00:00'), with index condition: ((o.store_id = 11) and (o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))))  (cost=114 rows=252) (actual time=0.437..1.33 rows=252 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=0.25 rows=0.1) (actual time=0.00652..0.00683 rows=1 loops=100)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.00637..0.00663 rows=1 loops=100)
+                    -> Filter: ((p.store_id = 11) and (p.tenant_id = 11))  (cost=0.366 rows=0.05) (actual time=868e-6..954e-6 rows=1 loops=100)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.366 rows=1) (actual time=710e-6..737e-6 rows=1 loops=100)
+
+
+--- scale50-tuned-noindex-1.log ---
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=956..956 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=956..956 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=956..956 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=956..956 rows=4 loops=1)
+                -> Nested loop inner join  (cost=28794 rows=0.816) (actual time=69.5..941 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=28786 rows=16.3) (actual time=69.5..936 rows=7680 loops=1)
+                        -> Filter: ((o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=28729 rows=163) (actual time=69.5..909 rows=7680 loops=1)
+                            -> Index lookup on o using fk_orders_store (store_id=1)  (cost=28729 rows=1.03e+6) (actual time=1.16..867 rows=480000 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=0.25 rows=0.1) (actual time=0.00302..0.00337 rows=1 loops=7680)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.00286..0.00315 rows=1 loops=7680)
+                    -> Filter: ((p.store_id = 1) and (p.tenant_id = 1))  (cost=0.366 rows=0.05) (actual time=437e-6..540e-6 rows=1 loops=7680)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.366 rows=1) (actual time=283e-6..320e-6 rows=1 loops=7680)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=15.7..15.7 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=15.7..15.7 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=15.7..15.7 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=15.7..15.7 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1580 rows=0.00499) (actual time=2.09..15.5 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=1580 rows=0.0997) (actual time=2.08..15.4 rows=100 loops=1)
+                        -> Filter: ((o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=1580 rows=0.997) (actual time=2.03..14.8 rows=100 loops=1)
+                            -> Index lookup on o using fk_orders_store (store_id=11)  (cost=1580 rows=6316) (actual time=0.799..14.2 rows=6316 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=0.26 rows=0.1) (actual time=0.00512..0.00542 rows=1 loops=100)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.26 rows=1) (actual time=0.00498..0.00522 rows=1 loops=100)
+                    -> Filter: ((p.store_id = 11) and (p.tenant_id = 11))  (cost=0.416 rows=0.05) (actual time=871e-6..953e-6 rows=1 loops=100)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.416 rows=1) (actual time=718e-6..744e-6 rows=1 loops=100)
+
+
+--- scale50-tuned-noindex-2.log ---
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=961..961 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=961..961 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=961..961 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=961..961 rows=4 loops=1)
+                -> Nested loop inner join  (cost=28794 rows=0.816) (actual time=68.3..950 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=28786 rows=16.3) (actual time=68.3..945 rows=7680 loops=1)
+                        -> Filter: ((o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=28729 rows=163) (actual time=68.2..910 rows=7680 loops=1)
+                            -> Index lookup on o using fk_orders_store (store_id=1)  (cost=28729 rows=1.03e+6) (actual time=0.326..852 rows=480000 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=0.25 rows=0.1) (actual time=0.0039..0.00421 rows=1 loops=7680)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.25 rows=1) (actual time=0.00375..0.004 rows=1 loops=7680)
+                    -> Filter: ((p.store_id = 1) and (p.tenant_id = 1))  (cost=0.366 rows=0.05) (actual time=446e-6..542e-6 rows=1 loops=7680)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.366 rows=1) (actual time=269e-6..297e-6 rows=1 loops=7680)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=18.4..18.5 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=18.4..18.4 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=18.4..18.4 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=18.4..18.4 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1580 rows=0.00499) (actual time=1.88..18.3 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=1580 rows=0.0997) (actual time=1.88..18.1 rows=100 loops=1)
+                        -> Filter: ((o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=1580 rows=0.997) (actual time=1.86..17.4 rows=100 loops=1)
+                            -> Index lookup on o using fk_orders_store (store_id=11)  (cost=1580 rows=6316) (actual time=0.611..16.9 rows=6316 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=0.321 rows=0.1) (actual time=0.00525..0.00559 rows=1 loops=100)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.321 rows=1) (actual time=0.00511..0.0054 rows=1 loops=100)
+                    -> Filter: ((p.store_id = 11) and (p.tenant_id = 11))  (cost=0.473 rows=0.05) (actual time=0.00213..0.00222 rows=1 loops=100)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.473 rows=1) (actual time=0.00197..0.00199 rows=1 loops=100)
+
+
+--- scale50-tuned-noindex-3.log ---
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=858..858 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=858..858 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=858..858 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=858..858 rows=4 loops=1)
+                -> Nested loop inner join  (cost=28805 rows=0.816) (actual time=57.9..847 rows=7680 loops=1)
+                    -> Nested loop inner join  (cost=28796 rows=16.3) (actual time=57.9..840 rows=7680 loops=1)
+                        -> Filter: ((o.tenant_id = 1) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=28729 rows=163) (actual time=57.8..800 rows=7680 loops=1)
+                            -> Index lookup on o using fk_orders_store (store_id=1)  (cost=28729 rows=1.03e+6) (actual time=0.44..749 rows=480000 loops=1)
+                        -> Filter: (i.tenant_id = 1)  (cost=0.311 rows=0.1) (actual time=0.00452..0.00495 rows=1 loops=7680)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.311 rows=1) (actual time=0.00438..0.00475 rows=1 loops=7680)
+                    -> Filter: ((p.store_id = 1) and (p.tenant_id = 1))  (cost=0.423 rows=0.05) (actual time=530e-6..644e-6 rows=1 loops=7680)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.423 rows=1) (actual time=377e-6..420e-6 rows=1 loops=7680)
+
+EXPLAIN
+-> Limit: 10 row(s)  (actual time=16.8..16.8 rows=4 loops=1)
+    -> Sort: `sum(i.quantity)` DESC, p.id, limit input to 10 row(s) per chunk  (actual time=16.8..16.8 rows=4 loops=1)
+        -> Table scan on <temporary>  (actual time=16.7..16.7 rows=4 loops=1)
+            -> Aggregate using temporary table  (actual time=16.7..16.7 rows=4 loops=1)
+                -> Nested loop inner join  (cost=1580 rows=0.00499) (actual time=2.13..16.5 rows=100 loops=1)
+                    -> Nested loop inner join  (cost=1580 rows=0.0997) (actual time=2.12..16.4 rows=100 loops=1)
+                        -> Filter: ((o.tenant_id = 11) and (o.created_at >= TIMESTAMP'2026-06-01 00:00:00') and (o.created_at < <cache>(('2026-06-30' + interval 1 day))) and (o.`status` in ('paid','delivered')))  (cost=1580 rows=0.997) (actual time=2.09..15.8 rows=100 loops=1)
+                            -> Index lookup on o using fk_orders_store (store_id=11)  (cost=1580 rows=6316) (actual time=0.594..15.3 rows=6316 loops=1)
+                        -> Filter: (i.tenant_id = 11)  (cost=0.321 rows=0.1) (actual time=0.00456..0.00507 rows=1 loops=100)
+                            -> Index lookup on i using fk_items_order (order_id=o.id)  (cost=0.321 rows=1) (actual time=0.00443..0.00488 rows=1 loops=100)
+                    -> Filter: ((p.store_id = 11) and (p.tenant_id = 11))  (cost=0.473 rows=0.05) (actual time=879e-6..964e-6 rows=1 loops=100)
+                        -> Single-row index lookup on p using PRIMARY (id=i.product_id)  (cost=0.473 rows=1) (actual time=724e-6..750e-6 rows=1 loops=100)
+
+
+--- scale50-top-original-results.log ---
+productId	title	quantity
+1	Synthetic product 0	1920
+201	Synthetic product 200	1920
+1001	Synthetic product 1000	1920
+1201	Synthetic product 1200	1920
+productId	title	quantity
+1011	Synthetic product 1010	26
+1211	Synthetic product 1210	26
+11	Synthetic product 10	24
+211	Synthetic product 210	24
+
+--- scale50-top-tuned-results.log ---
+productId	title	quantity
+1	Synthetic product 0	1920
+201	Synthetic product 200	1920
+1001	Synthetic product 1000	1920
+1201	Synthetic product 1200	1920
+productId	title	quantity
+1011	Synthetic product 1010	26
+1211	Synthetic product 1210	26
+11	Synthetic product 10	24
+211	Synthetic product 210	24
+
+--- scale50-indexes-before.log ---
+Table	Non_unique	Key_name	Seq_in_index	Column_name	Collation	Cardinality	Sub_part	Packed	Null	Index_type	Comment	Index_comment	Visible	Expression
+orders	0	PRIMARY	1	id	A	5817189	NULL	NULL		BTREE			YES	NULL
+orders	1	fk_orders_store	1	store_id	A	201	NULL	NULL		BTREE			YES	NULL
+orders	1	fk_orders_customer	1	customer_id	A	5580	NULL	NULL		BTREE			YES	NULL
+
+--- scale50-indexes-after.log ---
+Table	Op	Msg_type	Msg_text
+souqhub_benchmark_test_scale50.orders	analyze	status	OK
+Table	Non_unique	Key_name	Seq_in_index	Column_name	Collation	Cardinality	Sub_part	Packed	Null	Index_type	Comment	Index_comment	Visible	Expression
+orders	0	PRIMARY	1	id	A	5967814	NULL	NULL		BTREE			YES	NULL
+orders	1	fk_orders_store	1	store_id	A	201	NULL	NULL		BTREE			YES	NULL
+orders	1	fk_orders_customer	1	customer_id	A	5580	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_tenant_store_date	1	tenant_id	A	201	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_tenant_store_date	2	store_id	A	201	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_tenant_store_date	3	created_at	A	138870	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_created_at	1	created_at	A	731	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_status	1	status	A	4	NULL	NULL		BTREE			YES	NULL

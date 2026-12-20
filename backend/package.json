@@ -20,6 +20,7 @@
     "jose": "6.2.18",
     "mysql2": "3.24.6",
     "redis": "5.12.4",
+    "swagger-ui-dist": "5.36.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -9,12 +9,17 @@ interface StoreRow extends RowDataPacket {
   name: string;
   slug: string;
   description: string | null;
+  logoUrl: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
   currency: string;
 }
 
 interface ProductRow extends RowDataPacket {
   id: string;
   title: string;
+  description: string | null;
+  imageUrl: string | null;
   category: string;
   price: string;
   stockQty: number;
@@ -28,9 +33,9 @@ interface CategoryRow extends RowDataPacket {
   category: string;
 }
 
-const storeColumns = "s.id, s.name, s.slug, s.description, s.currency";
+const storeColumns = "s.id, s.name, s.slug, s.description, s.logo_url AS logoUrl, s.contact_email AS contactEmail, s.contact_phone AS contactPhone, s.currency";
 const productColumns = `
-  CAST(p.id AS CHAR) AS id, p.title, p.category,
+  CAST(p.id AS CHAR) AS id, p.title, p.category, p.description, p.image_url AS imageUrl,
   CAST(p.price AS CHAR) AS price, p.stock_qty AS stockQty,
   s.id AS storeId, s.name AS storeName, s.slug AS storeSlug, s.currency
 `;
@@ -51,13 +56,15 @@ function pageParams({ page, pageSize }: Page) {
 }
 
 function toStore(row: StoreRow) {
-  return { id: row.id, name: row.name, slug: row.slug, description: row.description, currency: row.currency };
+  return { id: row.id, name: row.name, slug: row.slug, description: row.description, logoUrl: row.logoUrl, contactEmail: row.contactEmail, contactPhone: row.contactPhone, currency: row.currency };
 }
 
 function toProduct(row: ProductRow) {
   return {
     id: row.id,
     title: row.title,
+    description: row.description,
+    imageUrl: row.imageUrl,
     category: row.category,
     price: row.price,
     stockQty: row.stockQty,

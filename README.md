@@ -54,6 +54,7 @@ Prerequisite: Node.js 22.12 or newer (`node --version`).
    - `create_search_sync_queue.sql` (required for Stage 2; see search setup below)
    - `create_checkout_order_details.sql` (required for Stage 3)
    - `create_admin_panel.sql` (required for Stage 4)
+   - `add_final_review_fields.sql` (required for final review fixes; invalidates old sessions)
 
 3. From the repository root, install the locked dependencies and create your local configuration.
 
@@ -144,3 +145,7 @@ Stage 4 had to change some files written by other team members. Each change and 
 | `frontend/src/app/merchant/orders/page.tsx`, `merchant/settings/page.tsx` | Hardcoded sign-in link replaced by `SessionLinks` | Same reason |
 | `frontend/src/app/customer/orders/page.tsx`, `customer/addresses/page.tsx`, `customer/profile/page.tsx`, `customer/register/page.tsx`, `checkout/page.tsx` | Hardcoded sign-in link replaced by `SessionLinks` | Same reason |
 | `frontend/next.config.ts` | Rewrites for `/api/admin/*` and `/api/categories` | Sends the new API routes to the backend |
+
+## Final review fixes
+
+See [Final review setup and checks](docs/final-review.md). Apply the new additive migration before running the new code. The OpenAPI specification and local Swagger UI are at `http://localhost:4000/api/openapi.json` and `http://localhost:4000/api/docs`.

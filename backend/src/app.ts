@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { db } from "./db/pool";
 import { logEvent } from "./observability/logger";
 import { requestLogger } from "./observability/requestLogger";
+import { apiDocsRouter } from "./routes/apiDocs";
 import { adminRouter } from "./routes/admin";
 import { authRouter } from "./routes/auth";
 import { cartRouter } from "./routes/cart";
@@ -43,6 +44,7 @@ export function createApp() {
     catch { res.status(503).json({ status: "unavailable" }); }
   });
 
+  app.use("/api", apiDocsRouter);
   app.use("/api/cart", cartRouter);
   app.use("/api/orders", customerOrdersRouter);
   app.use("/api/merchant/stores", merchantOrdersRouter);

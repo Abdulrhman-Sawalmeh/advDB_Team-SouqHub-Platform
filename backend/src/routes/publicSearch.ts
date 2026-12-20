@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { getPublicProductsByIds } from "../catalog/repository";
+import { candidateIds } from "../search/cache";
 import { elastic, productAlias } from "../search/client";
 import { matchesCurrentFilters, priceCents, searchBody, type SearchQuery } from "../search/model";
 
@@ -18,9 +19,13 @@ export const searchSchema = z.strictObject({
   .refine(q => q.minPrice === undefined || q.maxPrice === undefined || priceCents(q.minPrice) <= priceCents(q.maxPrice), { message: "Invalid price range." });
 
 export async function searchProducts(query: SearchQuery) {
-  const result = await elastic<{ hits: { hits: { _id: string }[] } }>("/" + productAlias + "/_search", "POST", searchBody(query));
-  const hits = result.hits.hits;
-  const ids = hits.slice(0, query.pageSize).map(hit => hit._id);
+  const body = searchBody(query);
+  const fetchIds = async () => {
+    const result = await elastic<{ hits: { hits: { _id: string }[] } }>("/" + productAlias + "/_search", "POST", body);
+    return result.hits.hits.map(hit => hit._id);
+  };
+  const hits = query.page <= 3 ? await candidateIds(body, fetchIds) : await fetchIds();
+  const ids = hits.slice(0, query.pageSize);
   // Never trust Elasticsearch for visibility, price or stock. Re-read MySQL.
   const current = await getPublicProductsByIds(ids);
   const byId = new Map(current.map(product => [product.id, product]));

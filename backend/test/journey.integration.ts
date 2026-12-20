@@ -190,8 +190,9 @@ test("Stage 4 journey: registration, admin approval, catalogue, search, purchase
     const customer = actor();
     expect(await customer.post("/api/cart/items", { storeId, productId, quantity: 2 }), 204, "guest add to cart");
     const customerEmail = `customer-${suffix}@example.test`;
-    expect(await customer.post("/api/auth/register", { name: "Journey Customer", email: customerEmail, password }), 201, "customer sign-up");
-    expect(await customer.post("/api/auth/login", { email: customerEmail, password }), 200, "customer login");
+    const registrationCustomer = expect(await customer.post("/api/auth/register", { name: "Journey Customer", email: customerEmail, password }), 201, "customer sign-up");
+    assert.equal(registrationCustomer.signedIn, true);
+    expect(await customer.get("/api/auth/me"), 200, "automatic login");
     const cart = expect(await customer.get("/api/cart"), 200, "cart").cart;
     assert.equal(cart.items[0].quantity, 2, "guest cart merged into the account");
     assert.equal(cart.subtotal, "80.00");
@@ -201,6 +202,10 @@ test("Stage 4 journey: registration, admin approval, catalogue, search, purchase
     const order = expect(await customer.post("/api/orders/checkout", {
       addressId: address.id, revision: cart.revision, total: cart.subtotal, currency: cart.store.currency,
     }), 201, "checkout");
+    // Simulate a completed checkout whose Redis cleanup failed.
+    await redis.set("souqhub:cart:user:" + registrationCustomer.user.id,
+      JSON.stringify({ revision: cart.revision, storeId, items: [{ productId, quantity: 2 }] }));
+    assert.equal(expect(await customer.get("/api/cart"), 200, "reconcile purchased revision").cart, null);
     const stock = async () => (await prisma.products.findUniqueOrThrow({ where: { id: BigInt(productId) } })).stock_qty;
     assert.equal(await stock(), 1);
     for (const status of ["fulfilled", "shipped", "delivered"]) {
@@ -210,8 +215,11 @@ test("Stage 4 journey: registration, admin approval, catalogue, search, purchase
     assert.equal(placed.status, "delivered");
     assert.equal(placed.total, "80.00");
     const day = placed.createdAt.slice(0, 10);
-    const sales = expect(await merchant.get(merchantRoot + "/sales?start=" + day + "&end=" + day), 200, "sales").days;
-    assert.deepEqual(sales, [{ date: day, currency: "USD", orders: 1, sales: "80.00" }]);
+    const report = expect(await merchant.get(merchantRoot + "/sales?start=" + day + "&end=" + day), 200, "sales");
+    assert.deepEqual(report.totals, [{ currency: "USD", orders: 1, sales: "80.00" }]);
+    assert.equal(report.topProducts[0].productId, productId);
+    assert.equal(report.topProducts[0].quantity, "2");
+    assert.deepEqual(report.days, [{ date: day, currency: "USD", orders: 1, sales: "80.00" }]);
     // The API re-reads stock from MySQL, so check the index document itself.
     await eventually("index reflects the new stock", async () =>
       (await elastic<{ _source: { stockQty: number } }>("/" + productAlias + "/_doc/" + productId))._source.stockQty === 1);
@@ -235,6 +243,8 @@ test("Stage 4 journey: registration, admin approval, catalogue, search, purchase
     assert.equal(self.code, "SELF_CHANGE", "the self rule applies, not only the admin rule");
     expect(await admin.patch("/api/admin/users/" + otherAdminId + "/status", { status: "SUSPENDED" }), 409, "suspend another admin");
     expect(await admin.patch("/api/admin/users/" + customerId + "/status", { status: "BANNED" }), 400, "invalid status");
+    const idleSession = actor();
+    expect(await idleSession.post("/api/auth/login", { email: customerEmail, password }), 200, "second session");
     const suspension = expect(await admin.patch("/api/admin/users/" + customerId + "/status", { status: "SUSPENDED" }), 200, "suspend customer");
     assert.deepEqual(suspension, { userId: customerId, status: "SUSPENDED", changed: true });
     assert.equal(expect(await customer.get("/api/orders"), 403, "suspended session").code, "ACCOUNT_SUSPENDED");
@@ -242,8 +252,16 @@ test("Stage 4 journey: registration, admin approval, catalogue, search, purchase
     assert.equal(expect(await customer.post("/api/auth/login", { email: customerEmail, password }), 403, "suspended login").code, "ACCOUNT_SUSPENDED");
     expect(await customer.post("/api/auth/login", { email: customerEmail, password: "wrong-password" }), 401, "status not revealed without the password");
     expect(await admin.patch("/api/admin/users/" + customerId + "/status", { status: "ACTIVE" }), 200, "reactivate customer");
+    expect(await idleSession.get("/api/auth/me"), 401, "unused old session cannot revive");
     expect(await customer.post("/api/auth/login", { email: customerEmail, password }), 200, "login after reactivation");
     expect(await customer.get("/api/orders"), 200, "orders after reactivation");
+    expect(await idleSession.post("/api/auth/login", { email: customerEmail, password }), 200, "second login before password change");
+    const newPassword = password + "-new";
+    expect(await customer.patch("/api/auth/password", { currentPassword: "wrong", newPassword }), 400, "reject wrong password");
+    expect(await customer.patch("/api/auth/password", { currentPassword: password, newPassword }), 204, "change password");
+    expect(await idleSession.get("/api/auth/me"), 401, "password change revokes other session");
+    expect(await customer.post("/api/auth/login", { email: customerEmail, password }), 401, "old password rejected");
+    expect(await customer.post("/api/auth/login", { email: customerEmail, password: newPassword }), 200, "new password works");
 
     // ---- UC-19: platform overview ------------------------------------------------------
     const overview = expect(await admin.get("/api/admin/overview"), 200, "overview");

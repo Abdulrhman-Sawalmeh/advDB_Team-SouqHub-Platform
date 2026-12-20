@@ -6,7 +6,7 @@ import { redis, sessionCookieOptions } from "../auth/session";
 import { CartError, cents, changeCart, decimal, maxQuantity, type Cart, type CartChange } from "../cart/model";
 import { catalogRepository, getPublicProductsByIds } from "../catalog/repository";
 import { mergeBrowserCart, mergeInput } from "../cart/merge";
-import { cartTtlSeconds as ttl, customerCartKey, deserializeCart, guestCartKey, guestCookie } from "../cart/store";
+import { cartTtlSeconds as ttl, customerCartKey, deserializeCart, guestCartKey, guestCookie, withCustomerCart } from "../cart/store";
 
 const uuid = z.uuid();
 const productId = z.string().regex(/^[1-9]\d{0,19}$/)
@@ -49,17 +49,24 @@ async function cartKey(req: Request, res: Response, allowCreate = false) {
   return guestCartKey(newId);
 }
 
+async function forCart<T>(key: string, operation: () => Promise<T>) {
+  const prefix = "souqhub:cart:user:";
+  return key.startsWith(prefix) ? withCustomerCart(Number(key.slice(prefix.length)), operation) : operation();
+}
+
 async function mutate(key: string, change: CartChange) {
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const raw = await redis.get(key);
-    const next = changeCart(deserializeCart(raw), change);
-    const applied = await redis.eval(compareAndSwap, {
-      keys: [key],
-      arguments: [raw ?? "", next ? JSON.stringify(next) : "", String(ttl)],
-    });
-    if (applied === 1) return next;
-  }
-  throw new CartError(409, "CART_CHANGED", "The cart changed. Please retry.");
+  return forCart(key, async () => {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const raw = await redis.get(key);
+      const next = changeCart(deserializeCart(raw), change);
+      const applied = await redis.eval(compareAndSwap, {
+        keys: [key],
+        arguments: [raw ?? "", next ? JSON.stringify(next) : "", String(ttl)],
+      });
+      if (applied === 1) return next;
+    }
+    throw new CartError(409, "CART_CHANGED", "The cart changed. Please retry.");
+  });
 }
 
 async function readCart(cart: Cart | null) {
@@ -96,7 +103,7 @@ cartRouter.use((_req, res, next) => {
 
 cartRouter.get("/", async (req, res) => {
   const key = await cartKey(req, res);
-  const cart = key ? deserializeCart(await redis.get(key)) : null;
+  const cart = key ? await forCart(key, async () => deserializeCart(await redis.get(key))) : null;
   const guestId = uuid.safeParse(req.cookies?.[guestCookie]);
   const signedIn = key?.startsWith("souqhub:cart:user:") ?? false;
   const guest = signedIn && guestId.success ? deserializeCart(await redis.get(guestCartKey(guestId.data))) : null;

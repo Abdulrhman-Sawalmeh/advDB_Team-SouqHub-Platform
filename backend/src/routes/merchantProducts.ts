@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { AuthError, requireUser, sendAuthError } from "../auth/middleware";
+import { mediaUrl } from "../catalog/media";
 import { lockActiveCategory } from "../categories/repository";
 import { prisma } from "../db/prisma";
 import { Prisma } from "../generated/prisma/client";
@@ -11,6 +12,8 @@ const createProductSchema = z.strictObject({
   sku: z.string().trim().min(1).max(40),
   title: z.string().trim().min(1).max(200),
   category: z.string().trim().min(1).max(60),
+  description: z.string().trim().max(4000).nullable().optional(),
+  imageUrl: mediaUrl,
   price: z.string().trim().regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/),
   stockQty: z.number().int().min(0).max(2_147_483_647),
 });
@@ -26,6 +29,8 @@ const productFields = {
   id: true,
   sku: true,
   title: true,
+  description: true,
+  image_url: true,
   category: true,
   price: true,
   stock_qty: true,
@@ -45,6 +50,8 @@ function toProductResponse(product: Product) {
     id: product.id.toString(),
     sku: product.sku,
     title: product.title,
+    description: product.description,
+    imageUrl: product.image_url,
     category: product.category,
     price: product.price.toFixed(2),
     stockQty: product.stock_qty,
@@ -150,7 +157,7 @@ merchantProductsRouter.post("/:storeId/products", async (req, res) => {
       return;
     }
 
-    const { sku, title, category, price, stockQty } = input.data;
+    const { sku, title, category, price, stockQty, description, imageUrl } = input.data;
 
     const product = await withApprovedStore(storeId, tenantId, async (tx) =>
       tx.products.create({
@@ -159,6 +166,7 @@ merchantProductsRouter.post("/:storeId/products", async (req, res) => {
           store_id: storeId,
           sku,
           title,
+          description: description || null, image_url: imageUrl ?? null,
           category: await activeCategory(tx, category),
           price,
           stock_qty: stockQty,
@@ -202,7 +210,7 @@ merchantProductsRouter.patch("/:storeId/products/:productId", async (req, res) =
       return;
     }
 
-    const { sku, title, category, price, stockQty, isActive } = input.data;
+    const { sku, title, category, price, stockQty, isActive, description, imageUrl } = input.data;
 
     const product = await withApprovedStore(storeId, tenantId, async (tx) =>
       tx.products.update({
@@ -210,6 +218,8 @@ merchantProductsRouter.patch("/:storeId/products/:productId", async (req, res) =
         data: {
           ...(sku !== undefined ? { sku } : {}),
           ...(title !== undefined ? { title } : {}),
+          ...(description !== undefined ? { description: description || null } : {}),
+          ...(imageUrl !== undefined ? { image_url: imageUrl } : {}),
           ...(category !== undefined ? { category: await activeCategory(tx, category) } : {}),
           ...(price !== undefined ? { price } : {}),
           ...(stockQty !== undefined ? { stock_qty: stockQty } : {}),

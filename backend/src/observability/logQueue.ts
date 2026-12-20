@@ -77,6 +77,7 @@ export class LogQueue {
         this.stats.shipped += batch.length - rejected;
         this.stats.rejected += rejected;
         this.failures = 0;
+        this.stats.lastError = null;
       } catch (error) {
         // Put the batch back (oldest first) for a retry with exponential backoff.
         this.buffer.unshift(...batch);
