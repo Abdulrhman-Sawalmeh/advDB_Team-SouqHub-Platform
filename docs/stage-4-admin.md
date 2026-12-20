@@ -117,6 +117,7 @@ Apply the files in `backend/sql/migrations/` in this order. If you already appli
 5. `create_checkout_order_details.sql`
 6. `create_admin_panel.sql`
 7. `add_final_review_fields.sql`
+8. `create_order_status_counts.sql` (maintenance window; see [final release](final-release.md))
 
 `create_admin_panel.sql` makes these changes:
 - adds `users.status` (`ACTIVE` by default);

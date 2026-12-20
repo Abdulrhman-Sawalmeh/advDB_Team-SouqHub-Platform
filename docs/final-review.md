@@ -6,6 +6,7 @@ Back up the disposable development/test database first. Apply
 `backend/sql/migrations/add_final_review_fields.sql` once, after
 `create_admin_panel.sql` (do not apply it twice). Then in backend run
 `npm ci`, `npx prisma generate`, `npx tsc --noEmit` and `npm test`.
+Also apply `create_order_status_counts.sql` with all order writers stopped and verify the reconciliation SQL before restarting, as documented in [final-release.md](final-release.md).
 Existing sessions deliberately require a new login: tokens now contain the
 database session version. The same version is incremented on account status
 transitions and password changes. Customer cart operations lock the same user
@@ -55,7 +56,7 @@ migrate. This unsecured local stack is not a production deployment.
 ## Test and performance checklist
 
 Use only a disposable database and separate Redis database and Elasticsearch
-aliases. Apply **all seven** migrations before running the existing
+aliases. Apply **all eight** migrations before running the existing
 `npm run test:journey` and checkout integration test (see Stage 3 docs).
 The journey tests now also exercise automatic login, stale purchased cart
 cleanup, session revocation across suspension/reactivation, password change,
@@ -70,12 +71,12 @@ admin daily aggregation and status counts. Record dataset size, test
 hardware, warm/cold cache and timing. Index construction may take considerable
 time and disk on a 50M-row database. The synthetic course-scale measurements are recorded in
 [the verification report](final-review-verification.md); results on the
-original course dataset still need to be measured if supplied.
+original course dataset still need to be measured if supplied. The later [final synthetic scale test](course-scale-performance.md) passed every sampled API and browser Network limit after adding the exact summary table.
 
 ### Independent integration regression
 
 With the same disposable MySQL/Redis test configuration described above
-(and all seven migrations applied), the final review also has an independent
+(and all eight migrations applied), the final review also has an independent
 integration test that does not require Elasticsearch. From `backend`:
 
 ```sh
@@ -116,7 +117,7 @@ with skewed store sizes. A repeatable synthetic seed is available in
 with 80% of rows belonging to 10 large stores. These are artificial rows, not
 the original course dataset. Use an empty, disposable local database named
 `souqhub_benchmark_test` (or suffixed `souqhub_benchmark_test_...`) initialized
-with the structure-only fixture and all seven migrations. Allow substantial
+with the structure-only fixture and all eight migrations. Allow substantial
 disk space and time, and use a local benchmark user. Example inside a shell
 where the test account password is provided through a protected option file or
 `MYSQL_PWD`:

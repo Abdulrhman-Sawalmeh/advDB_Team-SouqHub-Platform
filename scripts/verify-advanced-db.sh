@@ -106,7 +106,7 @@ wait_replica(){
 }
 sql primary -e "CREATE DATABASE $db;"
 sql primary "$db" < backend/test/fixtures/course-schema.sql
-for migration in add_store_description_and_status create_users create_customer_addresses create_search_sync_queue create_checkout_order_details create_admin_panel add_final_review_fields; do
+for migration in add_store_description_and_status create_users create_customer_addresses create_search_sync_queue create_checkout_order_details create_admin_panel add_final_review_fields create_order_status_counts; do
   sql primary "$db" < "backend/sql/migrations/$migration.sql"
 done
 sql primary "$db" < backend/sql/advanced/lab-seed.sql
@@ -157,10 +157,28 @@ echo "PASS partition pruning (p2026 only versus p2025,p2026) and DB-enforced rou
 # PITR demonstration using a real full dump and actual source binary-log positions.
 # There are no concurrent writes during this backup/coordinate drill.
 backup_start="$(date +%s)"
-read -r file position _ < <(sql primary -Nse 'SHOW BINARY LOG STATUS')
-dump --single-transaction --set-gtid-purged=OFF --source-data=2 --no-tablespaces --databases "$db" > "$lab/backup.sql"
-test -s "$lab/backup.sql"
+# Same scheduler and backup script shipped for the team, fired at the next real UTC
+# clock time (5 seconds ahead) instead of waiting until the normal daily 02:00.
+backup_dir="$lab/scheduled-backups"
+if [[ "$native" == 1 ]]; then
+  backup_dump="$mysqlbin/mysqldump"
+else
+  backup_dump="$(command -v mysqldump)"
+fi
+BACKUP_AT_UTC="$(date -u -d '+5 seconds' +%T)" \
+  DB_HOST=127.0.0.1 DB_PORT=13410 DB_USER=root DB_NAME="$db" MYSQL_PWD="$root_password" \
+  MYSQLDUMP_BIN="$backup_dump" BACKUP_DIR="$backup_dir" \
+  bash scripts/schedule-backups.sh --once-next
+archives=("$backup_dir"/*.sql.gz)
+[[ "${#archives[@]}" == 1 && -s "${archives[0]}" ]]
+sha256sum -c "${archives[0]}.sha256"
+gzip -dc "${archives[0]}" > "$lab/backup.sql"
 grep -m1 'CHANGE REPLICATION SOURCE TO SOURCE_LOG_FILE' "$lab/backup.sql"
+coordinate="$(grep -m1 'CHANGE REPLICATION SOURCE TO SOURCE_LOG_FILE' "$lab/backup.sql")"
+file="$(sed -E "s/.*SOURCE_LOG_FILE='([^']+)'.*/\1/" <<< "$coordinate")"
+position="$(sed -E 's/.*SOURCE_LOG_POS=([0-9]+).*/\1/' <<< "$coordinate")"
+[[ "$file" == lab-bin.* && "$position" =~ ^[0-9]+$ ]]
+echo "PASS scheduled real backup, compressed archive and SHA-256 verified"
 sql primary "$db" -e 'UPDATE products SET stock_qty=105 WHERE id=1;'
 read -r target_file target _ < <(sql primary -Nse 'SHOW BINARY LOG STATUS')
 [[ "$file" == "$target_file" && "$target" -gt "$position" ]]

@@ -153,7 +153,10 @@ export async function overview(days = 30) {
     await Promise.all([
       prisma.users.groupBy({ by: ["role", "status"], _count: { _all: true }, orderBy: [{ role: "asc" }, { status: "asc" }] }),
       prisma.stores.groupBy({ by: ["status"], _count: { _all: true }, orderBy: { status: "asc" } }),
-      prisma.orders.groupBy({ by: ["status"], _count: { _all: true }, orderBy: { status: "asc" } }),
+      // Exact transactional summary: one row per store/status rather than a full order scan.
+      prisma.$queryRaw<{ status: string; count: bigint | number }[]>`
+        SELECT status, CAST(SUM(order_count) AS UNSIGNED) AS count
+        FROM order_status_counts GROUP BY status HAVING SUM(order_count)>0 ORDER BY status`,
       prisma.$queryRaw<DailyRow[]>`
         SELECT CAST(DATE(created_at) AS CHAR) AS date, currency,
           CAST(COUNT(*) AS DOUBLE) AS orders,
@@ -189,7 +192,7 @@ export async function overview(days = 30) {
     users: usersByRole.map((row) => ({ role: row.role, status: row.status, count: row._count._all })),
     stores: storesByStatus.map((row) => ({ status: row.status, count: row._count._all })),
     orders: {
-      byStatus: ordersByStatus.map((row) => ({ status: row.status, count: row._count._all })),
+      byStatus: ordersByStatus.map((row) => ({ status: row.status, count: Number(row.count) })),
       days: daily,
     },
     products: { total: Number(products[0]?.total ?? 0), visible: Number(products[0]?.visible ?? 0) },

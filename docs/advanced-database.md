@@ -125,6 +125,7 @@ On the team's deployed host, run `scripts/backup-mysql.sh` daily using a dedicat
 backup account, protected MySQL options or environment and restricted off-host
 encrypted storage. It uses a consistent snapshot, captures source log coordinates,
 compresses and checksums the file, and never replaces an existing backup.
+The shipped `scripts/schedule-backups.sh` also runs a real daily UTC schedule (02:00:00 by default). The updated lab fired it at an actual UTC clock time, verified the gzip checksum and restored that very archive with binlog replay. See [scheduled evidence](final-release-evidence.txt).
 Example scheduling specification (install under a dedicated OS account after
 creating a protected wrapper that sets DB_HOST, DB_PORT, DB_NAME, DB_USER and
 BACKUP_DIR, and supplies the credential securely):
@@ -139,7 +140,7 @@ and set binlog retention longer than the backup window. A daily full backup
 without binlogs has a potential RPO of 24 hours; continuous binlog archiving
 targets an RPO of at most five minutes only if the archive is current.
 RTO is measured in the small lab; full 50M-record recovery time is unmeasured.
-The team host's scheduler/off-host archive has not been configured or proven here.
+The isolated lab scheduler is tested. The team host's persistent scheduler/off-host archive cannot be installed from this repository alone; see [final release](final-release.md) for activation.
 
 ## T09 — Operations
 

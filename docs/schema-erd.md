@@ -1,10 +1,10 @@
 # SouqHub database schema and ERD
 
 The complete reproducible DDL is the [course structure-only fixture](../backend/test/fixtures/course-schema.sql)
-followed, in this order, by the seven versioned files in [migrations](../backend/sql/migrations):
+followed, in this order, by the eight versioned files in [migrations](../backend/sql/migrations):
 `add_store_description_and_status.sql`, `create_users.sql`, `create_customer_addresses.sql`,
 `create_search_sync_queue.sql`, `create_checkout_order_details.sql`, `create_admin_panel.sql`,
-`add_final_review_fields.sql`. The authoritative ORM mapping is [schema.prisma](../backend/prisma/schema.prisma).
+`add_final_review_fields.sql`, `create_order_status_counts.sql`. The authoritative ORM mapping is [schema.prisma](../backend/prisma/schema.prisma).
 Optional indexes are separately documented in [report_indexes.sql](../backend/sql/optional/report_indexes.sql).
 The diagram emphasizes actual foreign keys and the tenant/store scoping columns; it is not a substitute for DDL.
 
@@ -15,6 +15,7 @@ erDiagram
   STORES ||--o{ CUSTOMERS : owns
   STORES ||--o{ PRODUCTS : owns
   STORES ||--o{ ORDERS : owns
+  STORES ||..o{ ORDER_STATUS_COUNTS : derived_counts
   CUSTOMERS ||--o{ ORDERS : places
   ORDERS ||--o{ ORDER_ITEMS : contains
   PRODUCTS ||--o{ ORDER_ITEMS : purchased
@@ -64,6 +65,11 @@ erDiagram
     string status
     decimal total
     datetime created_at
+  }
+  ORDER_STATUS_COUNTS {
+    int store_id PK
+    string status PK
+    bigint order_count
   }
   ORDER_ITEMS {
     bigint id PK
@@ -125,3 +131,5 @@ The optional advanced event projection has two independent physical MySQL server
 partitioned `event_facts` DDL in [event-shard.sql](../backend/sql/advanced/event-shard.sql). No cross-server
 foreign keys or distributed transactions are claimed. The replica is an identical copy of the
 primary, not a shard.
+
+The order status summary has a composite primary key and no declared FK. The three order triggers maintain exact counts per store/status in the same transaction; raw reconciliation checks are in [reconcile-order-status-counts.sql](../backend/sql/advanced/reconcile-order-status-counts.sql).

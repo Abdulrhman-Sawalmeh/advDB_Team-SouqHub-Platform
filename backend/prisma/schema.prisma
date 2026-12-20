@@ -82,6 +82,15 @@ model orders {
   @@index([store_id], map: "fk_orders_store")
 }
 
+// Maintained by SQL triggers in the same transaction as orders.
+model order_status_counts {
+  store_id    Int           @db.UnsignedInt
+  status      orders_status
+  order_count BigInt        @db.UnsignedBigInt
+
+  @@id([store_id, status])
+}
+
 model payments {
   id           BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
   tenant_id    Int               @db.UnsignedInt

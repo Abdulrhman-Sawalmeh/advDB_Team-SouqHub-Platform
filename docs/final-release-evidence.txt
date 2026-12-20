@@ -1,0 +1,161 @@
+Final release — native MySQL 8.4.9 scheduled backup & advanced DB, Dec 20 2026
+mysql_version	primary_uuid	primary_gtids
+8.4.9	505eba90-fc9c-11f1-9061-c840e7c72f94	505eba90-fc9c-11f1-9061-c840e7c72f94:1-36
+source_events
+100000
+replica_uuid	replica_gtids	read_only
+525fa07b-fc9c-11f1-9c2d-3f1ac69288f2	505eba90-fc9c-11f1-9061-c840e7c72f94:1-36	1
+replica_events
+100000
+           Replica_IO_Running: Yes
+          Replica_SQL_Running: Yes
+        Seconds_Behind_Source: 0
+                  Source_UUID: 505eba90-fc9c-11f1-9061-c840e7c72f94
+           Retrieved_Gtid_Set: 505eba90-fc9c-11f1-9061-c840e7c72f94:1-36
+            Executed_Gtid_Set: 505eba90-fc9c-11f1-9061-c840e7c72f94:1-36
+                Auto_Position: 1
+ERROR 1290 (HY000) at line 1: The MySQL server is running with the --super-read-only option so it cannot execute this statement
+PASS GTID replication of course schema and 100,000 real event rows; replica rejects writes
+PASS reproduced real deadlock, victim error ER_LOCK_DEADLOCK 1213
+PASS two concurrent workers committed with ascending lock order and bounded deadlock retry
+✔ real InnoDB deadlock and consistent lock order (51.952183ms)
+PASS distinct MySQL server UUIDs 5426c2a0-fc9c-11f1-bf94-bb0c090c1e76 55e73295-fc9c-11f1-ab7e-9d9514a4f9f2
+PASS snapshot replay: 100,000 facts, 50,000 per shard; no duplicates
+PASS tenant routing: merchant 1 → shard 1, merchant 2 → shard 0; cross-tenant API 404, merchant admin API 403
+PASS cross-shard platform total 100000 period January 62192
+✔ physical event shards, tenant-only API, cross-shard admin report, idempotent snapshot (3793.454665ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3976.491861
+uuid	shard_slot	facts
+5426c2a0-fc9c-11f1-bf94-bb0c090c1e76	0	50000
+PARTITION_NAME	TABLE_ROWS
+p_before_2025	0
+p2025	18904
+p2026	31096
+p_future	0
+uuid	shard_slot	facts
+55e73295-fc9c-11f1-ab7e-9d9514a4f9f2	1	50000
+PARTITION_NAME	TABLE_ROWS
+p_before_2025	0
+p2025	18904
+p2026	31096
+p_future	0
+Narrow query plan:
+1	SIMPLE	event_facts	p2026	range	ix_tenant_store_time,ix_event_time	ix_tenant_store_time	15	NULL	15548	100.00	Using where; Using index
+Cross-partition query plan:
+1	SIMPLE	event_facts	p2025,p2026	range	ix_tenant_store_time,ix_event_time	ix_tenant_store_time	15	NULL	25000	100.00	Using where; Using index
+ERROR 3819 (HY000) at line 1: Check constraint 'ck_shard_slot' is violated.
+PASS partition pruning (p2026 only versus p2025,p2026) and DB-enforced routing
+SCHEDULE next UTC 2026-12-20T17:39:57Z
+SCHEDULE fired UTC 2026-12-20T17:39:57Z
+Backup completed: /tmp/souqhub-db-lab.c7vGxOHa/scheduled-backups/souqhub_advanced_test-20261220T173957Z.sql.gz
+SCHEDULE success UTC 2026-12-20T17:39:57Z
+/tmp/souqhub-db-lab.c7vGxOHa/scheduled-backups/souqhub_advanced_test-20261220T173957Z.sql.gz: OK
+-- CHANGE REPLICATION SOURCE TO SOURCE_LOG_FILE='lab-bin.000001', SOURCE_LOG_POS=7155657;
+PASS scheduled real backup, compressed archive and SHA-256 verified
+PASS PITR: backup stock 100, legitimate change 105, mistaken source stock 0, restored stock 105
+Backup coordinate lab-bin.000001:7155657; recovery stop lab-bin.000001:7156298; dump bytes 11793258; recovery elapsed 1 seconds
+PASS fenced primary, promoted replica accepts writes; elapsed 12 seconds
+PASS marketplace API reads promoted replica; stock=106
+PASS complete advanced database lab
+
+--- Full synthetic DB summary plan ---
+summary_groups	exact_order_count
+1000	6000003
+EXPLAIN
+-> Sort: order_status_counts.`status`  (actual time=0.966..0.967 rows=5 loops=1)\n    -> Filter: (`sum(order_status_counts.order_count)` > 0)  (actual time=0.914..0.915 rows=5 loops=1)\n        -> Table scan on <temporary>  (actual time=0.847..0.848 rows=5 loops=1)\n            -> Aggregate using temporary table  (actual time=0.846..0.846 rows=5 loops=1)\n                -> Table scan on order_status_counts  (cost=101 rows=1000) (actual time=0.0625..0.199 rows=1000 loops=1)\n
+
+PASS summary reconciliation before and after HTTP and browser checkout: both query outputs empty (zero mismatches).
+
+--- HTTP final retest ---
+{
+  "test": "three real HTTP requests per workload, full synthetic DB",
+  "tenantIsolation": "404",
+  "orderHistory": 3,
+  "results": [
+    {
+      "label": "Store detail",
+      "threshold": 1000,
+      "ms": [
+        7.6,
+        3.7,
+        3.6
+      ],
+      "median": 3.7,
+      "allUnder": true
+    },
+    {
+      "label": "Store product page",
+      "threshold": 1000,
+      "ms": [
+        13.7,
+        6.6,
+        4.9
+      ],
+      "median": 6.6,
+      "allUnder": true
+    },
+    {
+      "label": "Product search",
+      "threshold": 2000,
+      "ms": [
+        144.4,
+        8.2,
+        7.6
+      ],
+      "median": 8.2,
+      "allUnder": true
+    },
+    {
+      "label": "Large merchant sales",
+      "threshold": 2000,
+      "ms": [
+        279.9,
+        112.5,
+        111.5
+      ],
+      "median": 112.5,
+      "allUnder": true
+    },
+    {
+      "label": "Admin dashboard",
+      "threshold": 2000,
+      "ms": [
+        749.5,
+        519.9,
+        514.7
+      ],
+      "median": 519.9,
+      "allUnder": true
+    },
+    {
+      "label": "Checkout",
+      "threshold": 1000,
+      "ms": [
+        74.9,
+        17.4,
+        22.5
+      ],
+      "median": 22.5,
+      "allUnder": true
+    }
+  ]
+}
+
+--- Browser Network final retest ---
+NETWORK store details: 9.6 ms (target 1000)
+NETWORK store products: 29.9 ms (target 1000)
+NETWORK Elasticsearch search: 59.6 ms (target 2000)
+NETWORK checkout: 22.8 ms (target 1000)
+PASS real shopper UI registration, product, cart, address, checkout and order history
+NETWORK merchant sales: 123.0 ms (target 2000)
+PASS merchant dashboard and cross-tenant 404
+NETWORK admin overview: 540.4 ms (target 2000)
+PASS administrator live count and health dashboard; no uncaught JS errors
+{"results": [{"label": "store details", "ms": 9.6, "target": 1000, "passTarget": true}, {"label": "store products", "ms": 29.9, "target": 1000, "passTarget": true}, {"label": "Elasticsearch search", "ms": 59.6, "target": 2000, "passTarget": true}, {"label": "checkout", "ms": 22.8, "target": 1000, "passTarget": true}, {"label": "merchant sales", "ms": 123.0, "target": 2000, "passTarget": true}, {"label": "admin overview", "ms": 540.4, "target": 2000, "passTarget": true}], "allUnder": true}

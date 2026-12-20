@@ -2,7 +2,7 @@
 Measured December 20, 2026 against a disposable **synthetic** copy with 200 stores,
 6,000,000 orders, 44,000,000 events and 6,000,000 order items (80% of orders
 concentrated in ten stores). See [initial row counts](scale50-benchmark-evidence.txt).
-The provided original dataset and actual team deployment still need to be measured.
+No full course database dump was available; the original handout explicitly specifies mock data with these counts/skew. If a separate dataset is supplied, repeat these checks on a disposable copy.
 The controlled ten-query workload ran each query three times on native MySQL 8.4.9.
 Ranking below is by mean duration after indexing. The three candidate indexes
 were made invisible for the baseline and visible for the comparison; the query
@@ -52,12 +52,38 @@ a guarantee of performance on other machines.
 | Checkout | 51.4, 12.7, 12.1 | 12.7 | 1000 | Yes |
 
 Buyer order history contained three new orders; a different store's sales endpoint
-returned 404 to the merchant. The first admin response missed the target; document
-this honestly and further optimize/test exact all-history counts before claiming
-all dashboard requests meet the instructor's threshold. Browser Network timings
-on the team's supplied data are still needed for the video.
+returned 404 to the merchant. The first admin response missed the target in this historical baseline. The final retest below resolves the observed bottleneck; it must be repeated on the team deployment for the video.
 
 The HTTP harness is `scripts/benchmark-fullscale-http.mjs`; it expects a running
 locally routed frontend, disposable benchmark database and synthetic merchant/admin
 credentials. Never run it against production: it registers a shopper, modifies
 synthetic stock and places three genuine orders.
+
+## Final retest — exact transactional summary and browser, Dec 20
+The new `order_status_counts` table is backfilled under stopped writers, then maintained
+by triggers inside each order INSERT, UPDATE and DELETE transaction. The API aggregates
+the small summary rather than scanning all orders. Real reconciliation returned **zero
+mismatches** both before and after checkout; at baseline there were 1,000 summary
+groups and 6,000,003 orders (three prior synthetic checkout rows remain).
+EXPLAIN ANALYZE of the final status query took 0.967 ms and scanned 1,000 summary rows.
+The daily report still uses the date-range index. Summary triggers add write maintenance;
+checkout times include this cost. Per-store grouping avoids a single global counter,
+but hot buckets can contend; ordered locking and bounded retry remain important.
+
+| HTTP endpoint | 3 trials (ms) | Median | Requirement | Pass |
+| --- | --- | ---: | ---: | --- |
+| Store detail | 7.6, 3.7, 3.6 | 3.7 | 1000 | 3/3 |
+| Store products | 13.7, 6.6, 4.9 | 6.6 | 1000 | 3/3 |
+| Product search | 144.4, 8.2, 7.6 | 8.2 | 2000 | 3/3 |
+| Merchant sales | 279.9, 112.5, 111.5 | 112.5 | 2000 | 3/3 |
+| Admin overview | 749.5, 519.9, 514.7 | 519.9 | 2000 | 3/3 |
+| Checkout | 74.9, 17.4, 22.5 | 22.5 | 1000 | 3/3 |
+
+First tested admin response improved from 2,933.1 to 749.5 ms (74.45% reduction).
+The numbers are separate local runs, not a controlled hardware-cold-cache comparison.
+A real headless Chromium browser drove the Arabic UI, including account registration,
+cart, checkout, address and history, merchant sales and admin overview. Network resource
+durations (ms): store detail 9.6; store products 29.9; search 59.6; checkout 22.8;
+large merchant report 123.0; admin overview 540.4. All six passed; cross-tenant sales
+returned 404. These are successful API resource durations from the browser, not total
+rendering time, concurrent-load or p99 guarantees. See [raw final evidence](final-release-evidence.txt).
